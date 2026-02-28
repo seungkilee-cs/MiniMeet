@@ -6,7 +6,11 @@ describe('WsAuthGuard', () => {
 
   beforeEach(() => {
     const jwtService = new JwtService({ secret: 'test' });
-    guard = new WsAuthGuard(jwtService);
+    // WsAuthGuard requires JwtService + SessionService
+    const mockSessionService = {
+      validateSession: jest.fn().mockResolvedValue(true),
+    } as never;
+    guard = new WsAuthGuard(jwtService, mockSessionService);
   });
 
   it('should be defined', () => {

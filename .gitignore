@@ -1,8 +1,12 @@
-# Nestjs specific
+# Build output
 /dist
-/node_modules
 /build
-/tmp
+dist/
+build/
+
+# Dependencies
+/node_modules
+node_modules/
 
 # Logs
 logs
@@ -15,39 +19,16 @@ lerna-debug.log*
 
 # dotenv environment variable files
 .env
-.env.development
-.env.test
-.env.production
-
-# temp directory
-.temp
-.tmp
-
-# Nestjs specific
-/dist
-/node_modules
-/build
-/tmp
-# Logs
-logs
-*.log
-npm-debug.log*
-pnpm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-lerna-debug.log*
-# dotenv environment variable files
-.env
-.env.development
-.env.test
-.env.production
-# temp directory
-.temp
-.tmp
-
-# Environment files
 .env.local
+.env.development
+.env.test
+.env.production
 .env.*.local
+
+# Temp directories
+.temp
+.tmp
+/tmp
 
 # Mac system files
 .DS_Store
@@ -134,3 +115,9 @@ _legacy/
 _legacy/*
 dev_log/
 dev_log/*
+
+# Backup / temp editor files
+*.backup
+*.old
+*.temp
+*.bak

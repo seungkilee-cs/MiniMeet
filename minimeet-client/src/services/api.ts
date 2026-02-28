@@ -27,6 +27,15 @@ interface SearchResponse {
   results: SearchResult[];
 }
 
+interface CallMetricsPayload {
+  callId: string;
+  userId: string;
+  roomId: string;
+  videoStats?: Record<string, number>;
+  audioStats?: Record<string, number>;
+  networkStats?: Record<string, unknown>;
+}
+
 interface AnalyticsMetrics {
   totalEvents: number;
   activeUsers: number;
@@ -122,7 +131,7 @@ class ApiClient {
     return response.data;
   }
 
-  async recordCallMetrics(metrics: any): Promise<void> {
+  async recordCallMetrics(metrics: CallMetricsPayload): Promise<void> {
     await this.api.post("/analytics/call-metrics", metrics);
   }
 

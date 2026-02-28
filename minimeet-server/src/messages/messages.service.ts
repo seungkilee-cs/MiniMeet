@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Message } from './entities/message.entity';
@@ -8,6 +8,8 @@ import { SearchService } from '../search/search.service';
 
 @Injectable()
 export class MessagesService {
+  private readonly logger = new Logger(MessagesService.name);
+
   constructor(
     @InjectRepository(Message)
     private messagesRepository: Repository<Message>,
@@ -45,9 +47,9 @@ export class MessagesService {
       },
       roomId: savedMessage.room.id,
       createdAt: savedMessage.createdAt,
-    }).catch((error) => {
+    }).catch((error: Error) => {
       // Log error but don't fail the message creation
-      console.error('Failed to index message:', error);
+      this.logger.error(`Failed to index message: ${error.message}`, error.stack);
     });
 
     return savedMessage;
