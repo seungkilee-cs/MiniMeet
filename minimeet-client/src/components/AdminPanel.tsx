@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiClient } from "../services/api";
+import SkeletonLoader from "./SkeletonLoader";
 import "../style/AdminPanel.css";
 
 interface AdminUser {
@@ -362,9 +363,8 @@ const AdminPanel: React.FC = () => {
             </div>
             <div className="admin-card-body">
               {loading ? (
-                <div className="admin-loading">
-                  <div className="admin-spinner"></div>
-                  <span>Loading users...</span>
+                <div className="admin-loading-skeleton">
+                  <SkeletonLoader type="table-row" count={5} />
                 </div>
               ) : (
                 <div className="admin-table-container">
@@ -493,9 +493,8 @@ const AdminPanel: React.FC = () => {
             </div>
             <div className="admin-card-body">
               {loading ? (
-                <div className="admin-loading">
-                  <div className="admin-spinner"></div>
-                  <span>Loading rooms...</span>
+                <div className="admin-loading-skeleton">
+                  <SkeletonLoader type="table-row" count={5} />
                 </div>
               ) : (
                 <div className="admin-table-container">
@@ -564,9 +563,8 @@ const AdminPanel: React.FC = () => {
             </div>
             <div className="admin-card-body">
               {loading ? (
-                <div className="admin-loading">
-                  <div className="admin-spinner"></div>
-                  <span>Loading participants...</span>
+                <div className="admin-loading-skeleton admin-participants-grid">
+                  <SkeletonLoader type="card" count={3} style={{ height: '140px' }} />
                 </div>
               ) : (
                 <div className="admin-rooms-grid">

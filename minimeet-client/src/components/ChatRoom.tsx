@@ -107,8 +107,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({
 
     const dto: CreateMessageDto = { content, roomId };
     onLog(
-      ` Sending message: "${content.substring(0, 50)}${
-        content.length > 50 ? "..." : ""
+      ` Sending message: "${content.substring(0, 50)}${content.length > 50 ? "..." : ""
       }", roomId=${roomId}`,
     );
 
@@ -156,11 +155,14 @@ const ChatRoom: React.FC<ChatRoomProps> = ({
             <p>No messages</p>
           ) : (
             messages.map((message) => (
-              <div key={message.id} className="message">
+              <div
+                key={message.id}
+                className={`message ${message.sender.id === currentUserId ? 'message-sent' : 'message-received'}`}
+              >
                 <div className="message-header">
                   <strong>{message.sender.username}</strong>
                   <span className="message-time">
-                    {new Date(message.timestamp).toLocaleTimeString()}
+                    {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
                 <div className="message-content">{message.content}</div>

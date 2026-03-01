@@ -9,7 +9,7 @@
   background: linear-gradient(135deg, var(--color-bg-card) 0%, var(--color-bg-secondary) 100%);
   border: 2px solid var(--color-border-cyan);
   border-radius: var(--radius-2xl);
-  box-shadow: 
+  box-shadow:
     var(--color-info-glow),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(8px);
@@ -24,12 +24,12 @@
   left: 0;
   right: 0;
   height: 3px;
-  background: linear-gradient(90deg, 
-    transparent 0%, 
-    var(--color-accent) 20%, 
-    var(--color-primary) 50%, 
-    var(--color-accent) 80%, 
-    transparent 100%);
+  background: linear-gradient(90deg,
+      transparent 0%,
+      var(--color-accent) 20%,
+      var(--color-primary) 50%,
+      var(--color-accent) 80%,
+      transparent 100%);
   opacity: 0.9;
 }
 
@@ -46,9 +46,9 @@
   text-shadow: var(--color-accent-glow);
   flex-shrink: 0;
   box-shadow: 0 4px 12px rgba(0, 217, 255, 0.3);
-  background: linear-gradient(135deg, 
-    rgba(0, 217, 255, 0.05) 0%, 
-    transparent 100%);
+  background: linear-gradient(135deg,
+      rgba(0, 217, 255, 0.05) 0%,
+      transparent 100%);
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -145,11 +145,13 @@
 /* Messages Container - Properly Scrollable */
 .messages-container {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   overflow-x: hidden;
   border-radius: var(--radius-sm);
-  background: var(--color-bg-tertiary);
-  padding: var(--space-2);
+  background: transparent;
+  padding: var(--space-4);
   margin-bottom: var(--space-2);
   min-height: 0;
   max-height: 100%;
@@ -164,37 +166,34 @@
 
 /* Enhanced Message Bubbles */
 .message {
-  background: linear-gradient(135deg, var(--color-bg-elevated) 0%, var(--color-bg-card) 100%);
-  border: 1px solid var(--color-border-subtle);
-  border-left: 3px solid var(--color-primary);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4);
-  margin-bottom: var(--space-3);
-  transition: all var(--transition-smooth) ease;
+  max-width: 80%;
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
-.message::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: linear-gradient(180deg, 
-    var(--color-primary) 0%, 
-    var(--color-accent) 100%);
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+.message-sent {
+  align-self: flex-end;
+  background: rgba(0, 217, 255, 0.15);
+  border-radius: var(--radius-2xl) var(--radius-2xl) 0 var(--radius-2xl);
+  border-right: 3px solid var(--color-accent);
+}
+
+.message-received {
+  align-self: flex-start;
+  background: rgba(255, 0, 128, 0.15);
+  border-radius: var(--radius-2xl) var(--radius-2xl) var(--radius-2xl) 0;
+  border-left: 3px solid var(--color-primary);
 }
 
 .message:hover {
-  background: linear-gradient(135deg, var(--color-bg-modifier-hover) 0%, var(--color-bg-elevated) 100%);
-  border-color: var(--color-primary);
-  box-shadow: 
-    var(--shadow-md),
-    0 4px 12px rgba(0, 0, 0, 0.2);
-  transform: translateX(4px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+  transform: translateY(-2px);
 }
 
 .message-header {
@@ -203,33 +202,30 @@
   align-items: center;
   margin-bottom: var(--space-2);
   padding-bottom: var(--space-1);
-  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .message-header strong {
-  color: var(--color-primary);
   font-weight: 700;
   font-size: var(--text-sm);
-  text-shadow: var(--color-primary-glow);
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.message-header strong::before {
-  content: '👤';
-  font-size: var(--text-xs);
-  opacity: 0.8;
+.message-sent .message-header strong {
+  color: var(--color-accent);
+  text-shadow: var(--color-accent-glow);
+}
+
+.message-received .message-header strong {
+  color: var(--color-primary);
+  text-shadow: var(--color-primary-glow);
 }
 
 .message-time {
-  color: var(--color-text-muted);
-  font-size: var(--text-2xs);
-  font-family: var(--font-mono);
-  background: var(--color-bg-tertiary);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-subtle);
+  color: rgba(255, 255, 255, 0.5);
+  font-size: var(--text-xs);
+  margin-left: var(--space-3);
 }
 
 .message-content {
@@ -296,7 +292,7 @@
   .message-input-section {
     flex-direction: column;
   }
-  
+
   .message-textarea {
     width: 100%;
   }

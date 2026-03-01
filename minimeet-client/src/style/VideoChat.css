@@ -9,7 +9,7 @@
   background: linear-gradient(135deg, var(--color-bg-card) 0%, var(--color-bg-secondary) 100%);
   border: 2px solid var(--color-border-cyan);
   border-radius: var(--radius-2xl);
-  box-shadow: 
+  box-shadow:
     var(--color-info-glow),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(8px);
@@ -24,12 +24,12 @@
   left: 0;
   right: 0;
   height: 3px;
-  background: linear-gradient(90deg, 
-    transparent 0%, 
-    var(--color-accent) 20%, 
-    var(--color-secondary) 50%, 
-    var(--color-accent) 80%, 
-    transparent 100%);
+  background: linear-gradient(90deg,
+      transparent 0%,
+      var(--color-accent) 20%,
+      var(--color-secondary) 50%,
+      var(--color-accent) 80%,
+      transparent 100%);
   opacity: 0.9;
 }
 
@@ -46,9 +46,9 @@
   text-shadow: var(--color-accent-glow);
   flex-shrink: 0;
   box-shadow: 0 4px 12px rgba(0, 217, 255, 0.3);
-  background: linear-gradient(135deg, 
-    rgba(0, 217, 255, 0.05) 0%, 
-    transparent 100%);
+  background: linear-gradient(135deg,
+      rgba(0, 217, 255, 0.05) 0%,
+      transparent 100%);
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -61,30 +61,47 @@
   filter: drop-shadow(0 0 8px var(--color-accent));
 }
 
-/* Controls Section */
+/* Controls Section - Floating Glassmorphic Pill */
 .video-controls-section {
   display: flex;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-bg-tertiary);
-  flex-shrink: 0;
-  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  background: rgba(20, 24, 41, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9999px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  position: absolute;
+  bottom: var(--space-6);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
   min-height: 52px;
   align-items: center;
-  border-bottom: 1px solid var(--color-border-neon);
+  justify-content: center;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  opacity: 0.6;
 }
 
-/* Video Grid - Properly Scrollable */
+.video-chat:hover .video-controls-section,
+.video-controls-section:focus-within {
+  opacity: 1;
+  transform: translateX(-50%) translateY(-5px);
+}
+
+/* Video Grid - Properly Scrollable with padding for the pill */
 .video-grid {
   flex: 1;
   display: grid;
-  gap: var(--space-3);
-  padding: var(--space-3);
+  gap: var(--space-4);
+  padding: var(--space-4);
+  padding-bottom: 90px;
   overflow-y: auto;
   overflow-x: hidden;
   min-height: 0;
   max-height: 100%;
-  background: var(--color-bg-secondary);
+  background: transparent;
 }
 
 /* 1 participant (1-on-1) - Stack vertically */
@@ -115,42 +132,41 @@
   grid-template-rows: 1fr 1fr;
 }
 
-/* Enhanced Video Tile */
+/* Enhanced Video Tile - Glassmorphism Floating Cards */
 .video-tile {
-  background: linear-gradient(135deg, var(--color-bg-elevated) 0%, var(--color-bg-tertiary) 100%);
-  border: 2px solid var(--color-accent);
-  border-radius: var(--radius-xl);
-  padding: var(--space-3);
+  background: rgba(20, 24, 41, 0.5);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-2xl);
+  padding: var(--space-2);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transition: all var(--transition-smooth) ease;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   min-height: 240px;
-  backdrop-filter: blur(4px);
-  box-shadow: 
-    var(--color-accent-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
 }
 
 .video-tile:hover {
-  border-color: var(--color-primary);
-  box-shadow: 
-    var(--color-primary-glow),
-    0 8px 24px rgba(0, 0, 0, 0.3);
+  border-color: var(--color-accent);
+  box-shadow:
+    0 0 20px rgba(0, 217, 255, 0.3),
+    0 12px 40px rgba(0, 0, 0, 0.4);
   transform: translateY(-4px) scale(1.02);
 }
 
 .video-tile.local-video {
-  border-color: var(--color-success);
-  box-shadow: var(--color-success-glow);
+  border-color: rgba(16, 217, 122, 0.5);
+  box-shadow: 0 0 15px rgba(16, 217, 122, 0.2);
 }
 
 .video-tile.local-video:hover {
-  border-color: var(--color-success-hover);
-  box-shadow: 
-    0 0 32px rgba(16, 217, 122, 0.8),
-    0 8px 24px rgba(0, 0, 0, 0.3);
+  border-color: var(--color-success);
+  box-shadow:
+    0 0 25px rgba(16, 217, 122, 0.5),
+    0 12px 40px rgba(0, 0, 0, 0.4);
 }
 
 .video-label {
@@ -323,25 +339,33 @@
 }
 
 @keyframes blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.5;
+  }
 }
 
 /* Responsive Design */
 @media (max-width: 1024px) {
+
   /* Stack vertically on smaller screens */
   .video-grid.video-grid-1,
   .video-grid.video-grid-2 {
     grid-template-columns: 1fr;
     grid-template-rows: 1fr 1fr;
   }
-  
+
   .video-grid.video-grid-3,
   .video-grid.video-grid-4 {
     grid-template-columns: 1fr;
     grid-template-rows: repeat(auto-fit, minmax(150px, 1fr));
   }
-  
+
   .video-grid.video-grid-3 .video-tile:last-child {
     grid-column: 1;
   }
@@ -351,7 +375,7 @@
   .video-controls {
     flex-wrap: wrap;
   }
-  
+
   .call-button,
   .end-call-button,
   .toggle-button {

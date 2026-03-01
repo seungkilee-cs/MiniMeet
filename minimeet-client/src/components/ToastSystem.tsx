@@ -59,10 +59,15 @@ export const ToastContainer: React.FC = () => {
     <div className="toast-container">
       {toasts.map(toast => (
         <div key={toast.id} className={`toast toast-${toast.type}`}>
-          <span>{toast.message}</span>
+          <div className="toast-content">
+            <span className="toast-message">{toast.message}</span>
+          </div>
           <button onClick={() => hideToast(toast.id)} className="toast-close">
             ×
           </button>
+          {toast.duration && toast.duration > 0 && (
+            <div className="toast-progress" style={{ animationDuration: `${toast.duration}ms` }} />
+          )}
         </div>
       ))}
     </div>
