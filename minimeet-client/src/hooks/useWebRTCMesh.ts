@@ -6,6 +6,8 @@ interface UseWebRTCMeshProps {
   localUserId: string;
   onLog: (message: string) => void;
   onError: (error: string) => void;
+  videoDeviceId?: string;
+  audioDeviceId?: string;
 }
 
 interface ParticipantInfo {
@@ -21,6 +23,7 @@ interface WebRTCMeshState {
   isCallActive: boolean;
   isLocalVideoEnabled: boolean;
   isLocalAudioEnabled: boolean;
+  isScreenSharing: boolean;
   connectedUserIds: string[];
 }
 
@@ -29,6 +32,8 @@ export const useWebRTCMesh = ({
   localUserId,
   onLog,
   onError,
+  videoDeviceId,
+  audioDeviceId,
 }: UseWebRTCMeshProps) => {
   const [state, setState] = useState<WebRTCMeshState>({
     localStream: null,
@@ -36,6 +41,7 @@ export const useWebRTCMesh = ({
     isCallActive: false,
     isLocalVideoEnabled: true,
     isLocalAudioEnabled: true,
+    isScreenSharing: false,
     connectedUserIds: [],
   });
 
@@ -48,10 +54,11 @@ export const useWebRTCMesh = ({
     if (state.localStream) return state.localStream;
     try {
       onLog("Requesting camera and microphone...");
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: true,
-        audio: true,
-      });
+      const constraints: MediaStreamConstraints = {
+        video: videoDeviceId ? { deviceId: { exact: videoDeviceId } } : true,
+        audio: audioDeviceId ? { deviceId: { exact: audioDeviceId } } : true,
+      };
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
       if (localVideoRef.current) localVideoRef.current.srcObject = stream;
       setState((prev) => ({ ...prev, localStream: stream }));
       onLog("Camera and microphone granted");
@@ -60,7 +67,7 @@ export const useWebRTCMesh = ({
       onError(`Failed to get user media: ${e?.message || e}`);
       throw e;
     }
-  }, [state.localStream, onLog, onError]);
+  }, [state.localStream, videoDeviceId, audioDeviceId, onLog, onError]);
 
   const getRoomParticipants = useCallback((): Promise<ParticipantInfo[]> => {
     return new Promise((resolve, reject) => {
@@ -263,6 +270,7 @@ export const useWebRTCMesh = ({
         isCallActive: false,
         isLocalVideoEnabled: true,
         isLocalAudioEnabled: true,
+        isScreenSharing: false,
         connectedUserIds: [],
       });
     }
@@ -283,6 +291,62 @@ export const useWebRTCMesh = ({
     setState((prev) => ({ ...prev, isLocalAudioEnabled: track.enabled }));
     onLog(track.enabled ? "Audio unmuted" : "Audio muted");
   }, [state.localStream, onLog]);
+
+  const startScreenShare = useCallback(async () => {
+    try {
+      const screenStream = await (navigator.mediaDevices as any).getDisplayMedia({
+        video: true,
+        audio: false,
+      });
+      const screenTrack = screenStream.getVideoTracks()[0];
+
+      // Replace video track in all peer connections
+      peerConnectionsRef.current.forEach((pc) => {
+        const sender = pc.getSenders().find((s) => s.track?.kind === "video");
+        if (sender) sender.replaceTrack(screenTrack);
+      });
+
+      // Show screen in local video
+      if (localVideoRef.current) {
+        const displayStream = new MediaStream([
+          screenTrack,
+          ...(state.localStream?.getAudioTracks() || []),
+        ]);
+        localVideoRef.current.srcObject = displayStream;
+      }
+
+      // Auto-stop when user ends via browser UI
+      screenTrack.onended = () => stopScreenShare();
+
+      setState((prev) => ({ ...prev, isScreenSharing: true }));
+      onLog("Screen sharing started");
+    } catch (e: any) {
+      if (e?.name !== "NotAllowedError") {
+        onError(`Screen share failed: ${e?.message || e}`);
+      }
+    }
+  }, [state.localStream, onLog, onError]);
+
+  const stopScreenShare = useCallback(async () => {
+    if (!state.localStream) return;
+    try {
+      const cameraTrack = state.localStream.getVideoTracks()[0];
+
+      peerConnectionsRef.current.forEach((pc) => {
+        const sender = pc.getSenders().find((s) => s.track?.kind === "video");
+        if (sender && cameraTrack) sender.replaceTrack(cameraTrack);
+      });
+
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = state.localStream;
+      }
+
+      setState((prev) => ({ ...prev, isScreenSharing: false }));
+      onLog("Screen sharing stopped");
+    } catch (e: any) {
+      onError(`Failed to stop screen share: ${e?.message || e}`);
+    }
+  }, [state.localStream, onLog, onError]);
 
   // Set up WebRTC event listeners
   useEffect(() => {
@@ -441,5 +505,7 @@ export const useWebRTCMesh = ({
     endMeshCall,
     toggleVideo,
     toggleAudio,
+    startScreenShare,
+    stopScreenShare,
   };
 };

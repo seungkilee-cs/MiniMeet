@@ -782,4 +782,37 @@ export class VideoGateway implements OnGatewayConnection, OnGatewayDisconnect {
       this.logger.log(`Could not notify ${data.toUserId} of hang up - not connected`);
     }
   }
+
+  @SubscribeMessage('typing')
+  async handleTyping(
+    @ConnectedSocket() client: AuthenticatedSocket,
+    @MessageBody() data: { roomId: string },
+  ) {
+    const user = client.data.user;
+    if (!user || !data?.roomId) return;
+    const isMember = await this.redisClient.sismember(
+      `room:${data.roomId}:users`,
+      user.id,
+    );
+    if (!isMember) return;
+    client.to(data.roomId).emit('userTyping', {
+      userId: user.id,
+      username: user.username,
+    });
+  }
+
+  @SubscribeMessage('stopTyping')
+  async handleStopTyping(
+    @ConnectedSocket() client: AuthenticatedSocket,
+    @MessageBody() data: { roomId: string },
+  ) {
+    const user = client.data.user;
+    if (!user || !data?.roomId) return;
+    const isMember = await this.redisClient.sismember(
+      `room:${data.roomId}:users`,
+      user.id,
+    );
+    if (!isMember) return;
+    client.to(data.roomId).emit('userStoppedTyping', { userId: user.id });
+  }
 }

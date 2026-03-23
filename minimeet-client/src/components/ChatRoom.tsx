@@ -1,8 +1,22 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { socketService } from "../services/socket";
 import { Message, User, CreateMessageDto } from "../types/message.types";
 import MessageSearch from "./MessageSearch";
+import Avatar from "./Avatar";
 import "../style/ChatRoom.css";
+
+interface SystemMessage {
+  id: string;
+  type: "system";
+  text: string;
+  timestamp: string;
+}
+
+type ChatEntry = Message | SystemMessage;
+
+function isSystemMessage(entry: ChatEntry): entry is SystemMessage {
+  return (entry as SystemMessage).type === "system";
+}
 
 interface ChatRoomProps {
   roomId: string;
@@ -17,179 +31,280 @@ const ChatRoom: React.FC<ChatRoomProps> = ({
   onLog,
   onError,
 }) => {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [entries, setEntries] = useState<ChatEntry[]>([]);
   const [participants, setParticipants] = useState<User[]>([]);
   const [messageInput, setMessageInput] = useState("");
-  const [roomName, setRoomName] = useState<string>("");
+  const [isHistoryLoading, setIsHistoryLoading] = useState(true);
+  const [typingUsers, setTypingUsers] = useState<Map<string, string>>(new Map());
 
-  // Generate a friendly room name from the room ID
-  const getRoomName = (id: string) => {
-    // Create a mapping of common room IDs to friendly names
-    const roomNameMap: { [key: string]: string } = {
-      'be20a495-f7c8-47ee-bc7b-8a2571798a39': 'Room E - Mesh Test',
-      'be20a495-f7c8-47ee-bc7b-8a257179ba39': 'Room A - Main Test',
-      // Add more mappings as needed
-    };
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const prevParticipantsRef = useRef<User[]>([]);
+  const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isTypingRef = useRef(false);
 
-    // Check if we have a friendly name for this room
-    if (roomNameMap[id]) {
-      return roomNameMap[id];
-    }
+  // Derive room display name from ID
+  const roomName = roomId.substring(0, 8).toUpperCase();
 
-    // Fallback: create a name from the first part of the ID
-    const shortId = id.substring(0, 8).toUpperCase();
-    return `Room ${shortId.charAt(0)} - ${shortId.substring(1)}`;
-  };
-
-  // Load room name
+  // Auto-scroll on new messages
   useEffect(() => {
-    setRoomName(getRoomName(roomId));
-  }, [roomId]);
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [entries]);
 
-  // Separate effect for setting up event listeners (run once)
+  // Track participant join/leave events
+  const handleParticipantsUpdate = useCallback(
+    (data: { roomId: string; participants: User[] }) => {
+      onLog(`Participants update: ${data.participants.length} users`);
+      const prev = prevParticipantsRef.current;
+      const next = data.participants;
+
+      const prevIds = new Set(prev.map((u) => u.id));
+      const nextIds = new Set(next.map((u) => u.id));
+
+      const systemMessages: SystemMessage[] = [];
+
+      next.forEach((u) => {
+        if (!prevIds.has(u.id) && u.id !== currentUserId) {
+          systemMessages.push({
+            id: `join-${u.id}-${Date.now()}`,
+            type: "system",
+            text: `${u.username} joined the room`,
+            timestamp: new Date().toISOString(),
+          });
+        }
+      });
+
+      prev.forEach((u) => {
+        if (!nextIds.has(u.id)) {
+          systemMessages.push({
+            id: `leave-${u.id}-${Date.now()}`,
+            type: "system",
+            text: `${u.username} left the room`,
+            timestamp: new Date().toISOString(),
+          });
+        }
+      });
+
+      if (systemMessages.length > 0) {
+        setEntries((prev) => [...prev, ...systemMessages]);
+      }
+
+      prevParticipantsRef.current = next;
+      setParticipants(next);
+    },
+    [currentUserId, onLog],
+  );
+
   useEffect(() => {
-    // Set up socket event listeners ONCE
     const handleNewMessage = (message: Message) => {
       onLog(`New message from ${message.sender.username}`);
-      setMessages((prev) => [...prev, message]);
+      setEntries((prev) => [...prev, message]);
     };
 
-    const handleParticipantsUpdate = (data: {
-      roomId: string;
-      participants: User[];
-    }) => {
-      onLog(`Participants update: ${data.participants.length} users`);
-      setParticipants(data.participants);
-    };
-
-    const handleMessageHistory = (data: {
-      roomId: string;
-      messages: Message[];
-    }) => {
+    const handleMessageHistory = (data: { roomId: string; messages: Message[] }) => {
       onLog(`Loaded ${data.messages.length} previous messages`);
-      setMessages(data.messages);
+      setEntries(data.messages);
+      setIsHistoryLoading(false);
     };
 
-    // Register listeners
+    const handleUserTyping = (data: { userId: string; username: string }) => {
+      if (data.userId === currentUserId) return;
+      setTypingUsers((prev) => new Map(prev).set(data.userId, data.username));
+    };
+
+    const handleUserStoppedTyping = (data: { userId: string }) => {
+      setTypingUsers((prev) => {
+        const next = new Map(prev);
+        next.delete(data.userId);
+        return next;
+      });
+    };
+
     socketService.onNewMessage(handleNewMessage);
     socketService.onParticipantsUpdate(handleParticipantsUpdate);
     socketService.onMessageHistory(handleMessageHistory);
+    socketService.onUserTyping(handleUserTyping);
+    socketService.onUserStoppedTyping(handleUserStoppedTyping);
 
-    // Load message history when joining room
-    onLog(`Loading message history for room ${roomId}`);
+    setIsHistoryLoading(true);
     socketService.loadMessageHistory({ roomId, limit: 50 });
 
-    // Cleanup function to remove listeners
     return () => {
-      // Remove event listeners to prevent duplicates
       if (socketService.socket) {
         socketService.socket.off("newMessage", handleNewMessage);
-        socketService.socket.off(
-          "participantsUpdate",
-          handleParticipantsUpdate,
-        );
+        socketService.socket.off("participantsUpdate", handleParticipantsUpdate);
         socketService.socket.off("messageHistory", handleMessageHistory);
+        socketService.socket.off("userTyping", handleUserTyping);
+        socketService.socket.off("userStoppedTyping", handleUserStoppedTyping);
       }
     };
-  }, [roomId, onLog]); // Include onLog in the dependency array
+  }, [roomId, currentUserId, onLog, handleParticipantsUpdate]);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setMessageInput(e.target.value);
+
+    // Typing indicator logic
+    if (!isTypingRef.current) {
+      isTypingRef.current = true;
+      socketService.emitTyping(roomId);
+    }
+
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = setTimeout(() => {
+      isTypingRef.current = false;
+      socketService.emitStopTyping(roomId);
+    }, 1500);
+  };
 
   const handleSendMessage = () => {
     const content = messageInput.trim();
-    if (!content) {
-      onError("Message cannot be empty");
-      return;
-    }
-
+    if (!content) return;
     if (content.length > 500) {
       onError("Message too long (max 500 characters)");
       return;
     }
 
-    const dto: CreateMessageDto = { content, roomId };
-    onLog(
-      ` Sending message: "${content.substring(0, 50)}${
-        content.length > 50 ? "..." : ""
-      }", roomId=${roomId}`,
-    );
+    // Stop typing indicator
+    if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+    isTypingRef.current = false;
+    socketService.emitStopTyping(roomId);
 
+    const dto: CreateMessageDto = { content, roomId };
     socketService.sendMessage(dto);
     setMessageInput("");
   };
 
-  const handleKeyPress = (event: React.KeyboardEvent) => {
+  const handleKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       handleSendMessage();
     }
   };
 
+  const formatTime = (timestamp: string) =>
+    new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+  const typingLabel = Array.from(typingUsers.values()).join(", ");
+
   return (
     <div className="chat-room">
-      <h2>{roomName}</h2>
+      {/* Header */}
+      <div className="chat-room-header">
+        <div className="chat-room-title">
+          <span className="chat-room-name">Room {roomName}</span>
+          <span className="chat-room-count">
+            {participants.length} {participants.length === 1 ? "member" : "members"}
+          </span>
+        </div>
+        <MessageSearch roomId={roomId} onLog={onLog} onError={onError} />
+      </div>
 
-      {/* Message Search */}
-      <MessageSearch roomId={roomId} onLog={onLog} onError={onError} />
+      {/* Participants strip */}
+      {participants.length > 0 && (
+        <div className="participants-strip">
+          {participants.map((p) => (
+            <div key={p.id} className="participant-chip">
+              <Avatar userId={p.id} username={p.username} size={22} />
+              <span>{p.username}</span>
+              {p.id === currentUserId && <span className="chip-you">you</span>}
+            </div>
+          ))}
+        </div>
+      )}
 
-      {/* Participants Section */}
-      <div className="participants-section">
-        <h3>Room Participants:</h3>
-        {participants.length === 0 ? (
-          <p>No participants</p>
-        ) : (
-          <div className="participants-list">
-            {participants.map((participant) => (
-              <div key={participant.id} className="participant-card">
-                <strong>{participant.username}</strong>
-                <div>{participant.email}</div>
-                <small>ID: {participant.id.substring(0, 8)}...</small>
+      {/* Messages */}
+      <div className="messages-container">
+        {isHistoryLoading ? (
+          <div className="messages-skeleton">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className={`skeleton-row ${i % 2 === 0 ? "skeleton-right" : ""}`}>
+                {i % 2 !== 0 && <div className="skeleton skeleton-avatar" />}
+                <div className="skeleton-lines">
+                  <div className="skeleton skeleton-name" />
+                  <div className="skeleton skeleton-text" />
+                </div>
+                {i % 2 === 0 && <div className="skeleton skeleton-avatar" />}
               </div>
             ))}
+          </div>
+        ) : entries.length === 0 ? (
+          <div className="messages-empty">
+            <p>No messages yet. Start the conversation!</p>
+          </div>
+        ) : (
+          entries.map((entry) => {
+            if (isSystemMessage(entry)) {
+              return (
+                <div key={entry.id} className="message-system">
+                  <span>{entry.text}</span>
+                  <span className="message-system-time">{formatTime(entry.timestamp)}</span>
+                </div>
+              );
+            }
+
+            const isOwn = entry.sender.id === currentUserId;
+            return (
+              <div
+                key={entry.id}
+                className={`message ${isOwn ? "message-own" : "message-other"}`}
+              >
+                {!isOwn && (
+                  <Avatar userId={entry.sender.id} username={entry.sender.username} size={28} />
+                )}
+                <div className="message-bubble">
+                  {!isOwn && (
+                    <div className="message-sender">{entry.sender.username}</div>
+                  )}
+                  <div className="message-text">{entry.content}</div>
+                  <div className="message-time">{formatTime(entry.timestamp)}</div>
+                </div>
+                {isOwn && (
+                  <Avatar userId={entry.sender.id} username={entry.sender.username} size={28} />
+                )}
+              </div>
+            );
+          })
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Typing indicator */}
+      <div className="typing-indicator-area">
+        {typingUsers.size > 0 && (
+          <div className="typing-indicator">
+            <span className="typing-dots">
+              <span />
+              <span />
+              <span />
+            </span>
+            <span className="typing-text">
+              {typingLabel} {typingUsers.size === 1 ? "is" : "are"} typing…
+            </span>
           </div>
         )}
       </div>
 
-      {/* Chat Area */}
-      <div className="chat-section">
-        <h3>Chat Messages:</h3>
-        <div className="messages-container">
-          {messages.length === 0 ? (
-            <p>No messages</p>
-          ) : (
-            messages.map((message) => (
-              <div key={message.id} className="message">
-                <div className="message-header">
-                  <strong>{message.sender.username}</strong>
-                  <span className="message-time">
-                    {new Date(message.timestamp).toLocaleTimeString()}
-                  </span>
-                </div>
-                <div className="message-content">{message.content}</div>
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* Message Input */}
-        <div className="message-input-section">
-          <textarea
-            value={messageInput}
-            onChange={(e) => setMessageInput(e.target.value)}
-            onKeyPress={handleKeyPress}
-            placeholder="Type your message... (1-500 characters)"
-            rows={2}
-            maxLength={500}
-            className="message-textarea"
-          />
+      {/* Input */}
+      <div className="message-input-section">
+        <textarea
+          value={messageInput}
+          onChange={handleInputChange}
+          onKeyDown={handleKeyDown}
+          placeholder="Type a message… (Enter to send, Shift+Enter for newline)"
+          rows={1}
+          maxLength={500}
+          className="message-textarea"
+        />
+        <div className="message-input-footer">
+          <span className={`character-counter ${messageInput.length > 450 ? "counter-warn" : ""}`}>
+            {messageInput.length}/500
+          </span>
           <button
             onClick={handleSendMessage}
             disabled={!messageInput.trim() || messageInput.length > 500}
-            className="btn btn-primary"
+            className="btn btn-primary send-button"
           >
             Send
           </button>
-
-          {/* Character Counter */}
-          <div className="character-counter">{messageInput.length}/500</div>
         </div>
       </div>
     </div>
