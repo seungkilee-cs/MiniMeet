@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+package minimeet.room.v1;
+
+// Client -> Server
+message JoinRoom {
+  string room_id = 1;
+}
+
+message LeaveRoom {
+  string room_id = 1;
+}
+
+message GetRoomParticipants {
+  string room_id = 1;
+}
+
+// Server -> joining/leaving client
+message JoinRoomSuccess {
+  string room_id = 1;
+  string message = 2;
+}
+
+message LeaveRoomSuccess {
+  string room_id = 1;
+  string message = 2;
+}
+
+message JoinRoomError {
+  string room_id = 1;
+  string error = 2;
+}
+
+message LeaveRoomError {
+  string room_id = 1;
+  string error = 2;
+}
+
+message Participant {
+  string id = 1;
+  string username = 2;
+  string email = 3;
+}
+
+// Server -> room broadcast
+message ParticipantsUpdate {
+  string room_id = 1;
+  repeated Participant participants = 2;
+}
+
+message ParticipantInfo {
+  string id = 1;
+  string username = 2;
+  string email = 3;
+  optional string socket_id = 4;
+}
+
+// Server -> requesting client (mesh discovery)
+message RoomParticipants {
+  string room_id = 1;
+  repeated ParticipantInfo participants = 2;
+}
+
+message RoomParticipantsError {
+  string error = 1;
+}

@@ -1,0 +1,23 @@
+version: v2
+clean: true
+plugins:
+  # Server-side TypeScript (NestJS / Socket.IO gateway)
+  - local: ./node_modules/.bin/protoc-gen-ts_proto
+    out: minimeet-server/src/generated
+    opt:
+      - esModuleInterop=true
+      - forceLong=string
+      - outputServices=false
+      - outputClientImpl=false
+      - useOptionals=messages
+      - outputJsonMethods=true
+  # Client-side TypeScript (React / Socket.IO client)
+  - local: ./node_modules/.bin/protoc-gen-ts_proto
+    out: minimeet-client/src/generated
+    opt:
+      - esModuleInterop=true
+      - forceLong=string
+      - outputServices=false
+      - outputClientImpl=false
+      - useOptionals=messages
+      - outputJsonMethods=true

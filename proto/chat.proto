@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package minimeet.chat.v1;
+
+message Sender {
+  string id = 1;
+  string username = 2;
+  string email = 3;
+}
+
+// Client -> Server: sendMessage (mirrors CreateMessageDto)
+message ChatMessage {
+  string content = 1;
+  string room_id = 2;
+}
+
+// Server -> Room: newMessage
+message NewMessage {
+  string id = 1;
+  string content = 2;
+  Sender sender = 3;
+  string room_id = 4;
+  string timestamp = 5;
+}
+
+// Server -> sender: messageSent ack
+message MessageSent {
+  string message_id = 1;
+  string content = 2;
+}
+
+// Client -> Server: loadMessageHistory
+message LoadMessageHistory {
+  string room_id = 1;
+  optional int32 limit = 2;
+}
+
+// Server -> client: messageHistory
+message MessageHistory {
+  string room_id = 1;
+  repeated NewMessage messages = 2;
+}
+
+// Typing indicators
+message Typing {
+  string room_id = 1;
+}
+
+message UserTyping {
+  string user_id = 1;
+  string username = 2;
+}
+
+message UserStoppedTyping {
+  string user_id = 1;
+}

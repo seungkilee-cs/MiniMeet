@@ -134,3 +134,8 @@ _legacy/
 _legacy/*
 dev_log/
 dev_log/*
+
+# OMC / Claude Code local artifacts
+.omc/
+.claude/sandbox-check.py
+.claude/plans/
