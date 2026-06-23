@@ -1,22 +1,24 @@
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useRef } from "react";
 import { apiClient } from "./services/api";
 import { socketService } from "./services/socket";
+import type { Socket } from "socket.io-client";
 import ChatRoom from "./components/ChatRoom";
 import VideoChatMesh from "./components/VideoChatMesh";
-import AuthSection from "./components/AuthSection";
-import ConnectionSection from "./components/ConnectionSection";
-import StatusDisplay from "./components/StatusDisplay";
-import ThemeToggle from "./components/ThemeToggle";
-import AdminToggle from "./components/AdminToggle";
 import AdminPanel from "./components/AdminPanel";
+import StatusDisplay from "./components/StatusDisplay";
+import Lobby from "./components/Lobby";
+import RoomRail from "./components/RoomRail";
+import MemberList from "./components/MemberList";
 import "./App.css";
+import "./style/Shell.css";
+
+type DrawerTab = "members" | "chat";
 
 const App: React.FC = () => {
-  const [token, setToken] = useState("");
-  const [userId, setUserId] = useState("");
-  const [roomId, setRoomId] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [currentRoomId, setCurrentRoomId] = useState("");
   const [isConnected, setIsConnected] = useState(false);
+  const [isJoining, setIsJoining] = useState(false);
   const [status, setStatus] = useState("Not connected");
   const [error, setError] = useState("");
   const [participants, setParticipants] = useState<
@@ -26,15 +28,12 @@ const App: React.FC = () => {
     id: string;
     username: string;
   } | null>(null);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>("members");
 
-  // Close sidebar when leaving a room
-  useEffect(() => {
-    if (!currentRoomId) {
-      setIsSidebarOpen(false);
-    }
-  }, [currentRoomId]);
+  // Room to auto-join once the socket connects (lobby flow).
+  const pendingRoomRef = useRef<string>("");
 
   const addLog = useCallback((message: string) => {
     const timestamp = new Date().toLocaleTimeString();
@@ -46,236 +45,226 @@ const App: React.FC = () => {
     setTimeout(() => setError(""), 8000);
   }, []);
 
-  const handleGetToken = async () => {
-    if (!userId.trim()) {
-      showError("Please enter a User ID");
-      return;
-    }
+  const registerListeners = useCallback(
+    (socket: Socket, name: string) => {
+      socket.on("connect", () => {
+        addLog(`Connected! Socket ID: ${socket.id}`);
+        setStatus("Connected");
+        setIsConnected(true);
+        setCurrentUser({ id: name, username: name });
+        if (pendingRoomRef.current) {
+          addLog(`Joining room: ${pendingRoomRef.current}`);
+          socketService.joinRoom(pendingRoomRef.current);
+        }
+      });
 
-    try {
-      const newToken = await apiClient.getToken(userId.trim());
-      setToken(newToken);
-      addLog(`Token obtained for user ${userId}`);
-    } catch (error: any) {
-      addLog(`Token error: ${error.message}`);
-      showError(error.message);
-    }
-  };
+      socket.on("disconnect", () => {
+        addLog("Disconnected from server");
+        setStatus("Disconnected");
+        setIsConnected(false);
+        setCurrentRoomId("");
+        setIsJoining(false);
+      });
 
-  const handleConnect = () => {
-    if (!token) {
-      showError("Please get a token first");
-      return;
-    }
+      socket.on("authError", (data: { message?: string }) => {
+        addLog(`Auth error: ${data?.message}`);
+        showError(`Authentication failed: ${data?.message ?? "unknown"}`);
+        setIsJoining(false);
+      });
 
-    const socket = socketService.connect(token);
+      socketService.onJoinSuccess((data) => {
+        addLog(`Successfully joined room: ${data.roomId}`);
+        setCurrentRoomId(data.roomId);
+        setIsJoining(false);
+      });
 
-    socket.on("connect", () => {
-      addLog(`Connected! Socket ID: ${socket.id}`);
-      setStatus("Connected and authenticated");
-      setIsConnected(true);
-      setCurrentUser({ id: userId, username: userId });
-    });
+      socketService.onLeaveSuccess((data) => {
+        addLog(`Successfully left room: ${data.roomId}`);
+        setCurrentRoomId("");
+        setParticipants([]);
+      });
 
-    socket.on("disconnect", () => {
-      addLog("Disconnected from server");
-      setStatus("Disconnected");
-      setIsConnected(false);
-      setCurrentRoomId("");
-    });
+      socketService.onJoinError((data) => {
+        addLog(`Failed to join room: ${data.error}`);
+        showError(`Failed to join room: ${data.error}`);
+        setIsJoining(false);
+      });
 
-    socket.on("authError", (data: any) => {
-      addLog(`Auth error: ${data.message}`);
-      showError(`Authentication failed: ${data.message}`);
-    });
+      socketService.onLeaveError((data) => {
+        addLog(`Failed to leave room: ${data.error}`);
+        showError(`Failed to leave room: ${data.error}`);
+      });
 
-    socketService.onJoinSuccess((data: { roomId: string }) => {
-      addLog(`Successfully joined room: ${data.roomId}`);
-      setCurrentRoomId(data.roomId);
-    });
+      socketService.onMessageError((data) => {
+        addLog(`Message error: ${data.error}`);
+        let userMessage = data.error;
+        if (data.error.includes("too long")) {
+          userMessage =
+            "Message is too long (max 500 characters). Please shorten it.";
+        } else if (
+          data.error.includes("empty") ||
+          data.error.includes("too short")
+        ) {
+          userMessage = "Message cannot be empty. Please enter some text.";
+        }
+        showError(userMessage);
+      });
 
-    socketService.onLeaveSuccess((data: { roomId: string }) => {
-      addLog(`Successfully left room: ${data.roomId}`);
-      setCurrentRoomId("");
-    });
+      socketService.onParticipantsUpdate((data) => {
+        setParticipants(data.participants);
+        addLog(`Participants update: ${data.participants.length} users`);
+      });
+    },
+    [addLog, showError],
+  );
 
-    socketService.onJoinError((data: { error: string }) => {
-      addLog(`Failed to join room: ${data.error}`);
-      showError(`Failed to join room: ${data.error}`);
-    });
+  // Lobby flow: name + room -> token -> connect -> auto-join.
+  const handleJoin = useCallback(
+    async (name: string, room: string) => {
+      setError("");
+      setIsJoining(true);
+      setDisplayName(name);
+      pendingRoomRef.current = room;
 
-    socketService.onLeaveError((data: { error: string }) => {
-      addLog(`Failed to leave room: ${data.error}`);
-      showError(`Failed to leave room: ${data.error}`);
-    });
-
-    socketService.onMessageError((data: { error: string }) => {
-      addLog(`Message error: ${data.error}`);
-      let userMessage = data.error;
-      if (data.error.includes("too long")) {
-        userMessage =
-          "Message is too long (max 500 characters). Please shorten it.";
-      } else if (
-        data.error.includes("empty") ||
-        data.error.includes("too short")
-      ) {
-        userMessage = "Message cannot be empty. Please enter some text.";
+      try {
+        if (isConnected && socketService.socket) {
+          socketService.joinRoom(room);
+          return;
+        }
+        const newToken = await apiClient.getToken(name);
+        addLog(`Token obtained for ${name}`);
+        const socket = socketService.connect(newToken);
+        registerListeners(socket, name);
+      } catch (e: any) {
+        addLog(`Join error: ${e?.message ?? e}`);
+        showError(e?.message ?? "Failed to join");
+        setIsJoining(false);
       }
-      showError(userMessage);
-    });
+    },
+    [isConnected, addLog, showError, registerListeners],
+  );
 
-    socketService.onParticipantsUpdate((data: { participants: Array<{ id: string; username: string; email: string }> }) => {
-      setParticipants(data.participants);
-      addLog(`Participants update: ${data.participants.length} users`);
-    });
-  };
-
-  const handleJoinRoom = () => {
-    if (!isConnected) {
-      showError("Please connect first");
-      return;
-    }
-
-    if (!roomId.trim()) {
-      showError("Please enter a Room ID");
-      return;
-    }
-
-    addLog(`Joining room: ${roomId}`);
-    socketService.joinRoom(roomId.trim());
-  };
-
-  const handleLeaveRoom = () => {
-    if (!isConnected) {
-      showError("Please connect first");
-      return;
-    }
-
-    if (!currentRoomId) {
-      showError("Not in any room");
-      return;
-    }
-
+  const handleLeave = useCallback(() => {
+    if (!currentRoomId) return;
     addLog(`Leaving room: ${currentRoomId}`);
+    pendingRoomRef.current = "";
     socketService.leaveRoom(currentRoomId);
-  };
+  }, [currentRoomId, addLog]);
+
+  if (!currentRoomId || !currentUser) {
+    return (
+      <>
+        <div className="tui-scanline" />
+        <Lobby
+          defaultName={displayName}
+          isJoining={isJoining}
+          error={error}
+          onJoin={handleJoin}
+        />
+      </>
+    );
+  }
 
   return (
-    <div className="app">
-      <div className="tui-scanline"></div>
-      <header className="app-header">
-        <button 
-          className={`mobile-menu-button ${currentRoomId ? 'always-show' : ''}`}
-          onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-          aria-label="Toggle menu"
-        >
-          <svg viewBox="0 0 24 24" fill="currentColor">
-            <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/>
-          </svg>
-        </button>
-        <h1>MiniMeet</h1>
-        <div className="app-header-actions">
-          <StatusDisplay status={status} error={error} />
-          <AdminToggle onClick={() => setShowAdminPanel(!showAdminPanel)} />
-          <ThemeToggle />
-        </div>
-      </header>
+    <>
+      <div className="tui-scanline" />
+      <div className={`app-shell ${drawerOpen ? "" : "no-drawer"}`}>
+        <RoomRail
+          roomId={currentRoomId}
+          onLeave={handleLeave}
+          onOpenAdmin={() => setShowAdminPanel(true)}
+        />
 
-      <main className={`app-main ${currentRoomId ? 'sidebar-modal-mode' : ''}`}>
-        {isSidebarOpen && <div className={`sidebar-overlay ${isSidebarOpen ? 'open' : ''}`} onClick={() => setIsSidebarOpen(false)} />}
-        <aside className={`app-sidebar ${isSidebarOpen ? 'open' : ''} ${currentRoomId ? 'modal-mode' : ''}`}>
-          <div className="sidebar-header">
-            <h2>Controls</h2>
-            <button 
-              className="sidebar-close-button"
-              onClick={() => setIsSidebarOpen(false)}
-              aria-label="Close menu"
-            >
-              <svg viewBox="0 0 24 24" fill="currentColor">
-                <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
-              </svg>
-            </button>
+        <section className="stage">
+          <header className="stage-header">
+            <div className="stage-title">
+              <span className="stage-room">{currentRoomId}</span>
+              <StatusDisplay status={status} error={error} />
+            </div>
+            <div className="stage-actions">
+              <button
+                className="member-count-btn"
+                onClick={() => {
+                  setDrawerTab("members");
+                  setDrawerOpen(true);
+                }}
+                title="Show members"
+              >
+                {participants.length} members
+              </button>
+              <button
+                className="drawer-toggle"
+                onClick={() => setDrawerOpen((o) => !o)}
+              >
+                {drawerOpen ? "Hide panel" : "Show panel"}
+              </button>
+            </div>
+          </header>
+
+          <div className="stage-body">
+            <VideoChatMesh
+              roomId={currentRoomId}
+              currentUserId={currentUser.id}
+              participants={participants}
+              onLog={addLog}
+              onError={showError}
+            />
           </div>
-          
-          <AuthSection
-            userId={userId}
-            token={token}
-            onUserIdChange={setUserId}
-            onGetToken={handleGetToken}
-          />
+        </section>
 
-          <ConnectionSection
-            isConnected={isConnected}
-            roomId={roomId}
-            onRoomIdChange={setRoomId}
-            onConnect={handleConnect}
-            onJoinRoom={handleJoinRoom}
-            onLeaveRoom={handleLeaveRoom}
-          />
-        </aside>
-
-        <div className={`app-content ${!currentRoomId || participants.length === 0 ? 'no-video' : ''}`}>
-          {currentRoomId && currentUser ? (
-            <>
-              <div className="chat-section-wrapper">
+        {drawerOpen && (
+          <aside className="drawer">
+            <div className="drawer-tabs">
+              <button
+                className={drawerTab === "members" ? "active" : ""}
+                onClick={() => setDrawerTab("members")}
+              >
+                Members
+              </button>
+              <button
+                className={drawerTab === "chat" ? "active" : ""}
+                onClick={() => setDrawerTab("chat")}
+              >
+                Chat
+              </button>
+            </div>
+            <div className="drawer-body">
+              {drawerTab === "members" ? (
+                <MemberList
+                  members={participants}
+                  currentUserId={currentUser.id}
+                />
+              ) : (
                 <ChatRoom
                   roomId={currentRoomId}
                   currentUserId={currentUser.id}
                   onLog={addLog}
                   onError={showError}
                 />
-              </div>
-
-              {participants.length > 0 && (
-                <div className="video-section-wrapper">
-                  <VideoChatMesh
-                    roomId={currentRoomId}
-                    currentUserId={currentUser.id}
-                    participants={participants}
-                    onLog={addLog}
-                    onError={showError}
-                  />
-                </div>
               )}
-            </>
-          ) : (
-            <div className="no-room-message">
-              <h3>Welcome to MiniMeet</h3>
-              <p>Get started by following these simple steps to join a room and start chatting with others.</p>
-              <div className="steps">
-                <div className="step">
-                  <div className="step-number">1</div>
-                  <span>Enter your User ID and get an authentication token</span>
-                </div>
-                <div className="step">
-                  <div className="step-number">2</div>
-                  <span>Connect to the server using your token</span>
-                </div>
-                <div className="step">
-                  <div className="step-number">3</div>
-                  <span>Enter a Room ID and join to start chatting</span>
-                </div>
-              </div>
             </div>
-          )}
-        </div>
+          </aside>
+        )}
+      </div>
 
-        {/* <ConsoleLog logs={logs} /> */}
-      </main>
-
-      {/* Admin Panel Modal */}
       {showAdminPanel && (
-        <div className="admin-panel-overlay" onClick={() => setShowAdminPanel(false)}>
-          <div className="admin-panel-modal" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="admin-panel-overlay"
+          onClick={() => setShowAdminPanel(false)}
+        >
+          <div
+            className="admin-panel-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="admin-panel-header">
-              <h2>🔧 Admin Panel</h2>
-              <button 
+              <h2>Admin Panel</h2>
+              <button
                 className="admin-panel-close"
                 onClick={() => setShowAdminPanel(false)}
                 aria-label="Close admin panel"
               >
-                <svg viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
+                  <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
                 </svg>
               </button>
             </div>
@@ -285,7 +274,7 @@ const App: React.FC = () => {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };
 
