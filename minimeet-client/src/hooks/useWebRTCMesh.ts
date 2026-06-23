@@ -44,6 +44,8 @@ interface UseWebRTCMeshProps {
   localUserId: string;
   onLog: (message: string) => void;
   onError: (error: string) => void;
+  initialVideo?: boolean;
+  initialAudio?: boolean;
 }
 
 interface ParticipantInfo {
@@ -68,13 +70,15 @@ export const useWebRTCMesh = ({
   localUserId,
   onLog,
   onError,
+  initialVideo = true,
+  initialAudio = true,
 }: UseWebRTCMeshProps) => {
   const [state, setState] = useState<WebRTCMeshState>({
     localStream: null,
     remoteStreams: new Map(),
     isCallActive: false,
-    isLocalVideoEnabled: true,
-    isLocalAudioEnabled: true,
+    isLocalVideoEnabled: initialVideo,
+    isLocalAudioEnabled: initialAudio,
     connectedUserIds: [],
     peerStates: new Map(),
   });
@@ -97,6 +101,13 @@ export const useWebRTCMesh = ({
         audio: true,
       });
       if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+      // Honor the pre-join mic/cam choice.
+      if (!initialVideo) {
+        stream.getVideoTracks().forEach((t) => (t.enabled = false));
+      }
+      if (!initialAudio) {
+        stream.getAudioTracks().forEach((t) => (t.enabled = false));
+      }
       setState((prev) => ({ ...prev, localStream: stream }));
       onLog("Camera and microphone granted");
       return stream;
@@ -104,7 +115,7 @@ export const useWebRTCMesh = ({
       onError(`Failed to get user media: ${e?.message || e}`);
       throw e;
     }
-  }, [state.localStream, onLog, onError]);
+  }, [state.localStream, onLog, onError, initialVideo, initialAudio]);
 
   const getRoomParticipants = useCallback((): Promise<ParticipantInfo[]> => {
     return new Promise((resolve, reject) => {

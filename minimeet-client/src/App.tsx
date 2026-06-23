@@ -7,6 +7,7 @@ import VideoChatMesh from "./components/VideoChatMesh";
 import AdminPanel from "./components/AdminPanel";
 import StatusDisplay from "./components/StatusDisplay";
 import Lobby from "./components/Lobby";
+import PreJoin from "./components/PreJoin";
 import RoomRail from "./components/RoomRail";
 import MemberList from "./components/MemberList";
 import "./App.css";
@@ -31,6 +32,13 @@ const App: React.FC = () => {
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("members");
+  const [prejoin, setPrejoin] = useState<{ name: string; room: string } | null>(
+    null,
+  );
+  const [initialAV, setInitialAV] = useState<{
+    video: boolean;
+    audio: boolean;
+  }>({ video: true, audio: true });
 
   // Room to auto-join once the socket connects (lobby flow).
   const pendingRoomRef = useRef<string>("");
@@ -148,19 +156,44 @@ const App: React.FC = () => {
     if (!currentRoomId) return;
     addLog(`Leaving room: ${currentRoomId}`);
     pendingRoomRef.current = "";
+    setPrejoin(null);
     socketService.leaveRoom(currentRoomId);
   }, [currentRoomId, addLog]);
+
+  // Lobby submit -> show the green room (no network yet).
+  const startPreJoin = useCallback((name: string, room: string) => {
+    setError("");
+    setDisplayName(name);
+    setPrejoin({ name, room });
+  }, []);
 
   if (!currentRoomId || !currentUser) {
     return (
       <>
         <div className="tui-scanline" />
-        <Lobby
-          defaultName={displayName}
-          isJoining={isJoining}
-          error={error}
-          onJoin={handleJoin}
-        />
+        {prejoin ? (
+          <PreJoin
+            name={prejoin.name}
+            room={prejoin.room}
+            isJoining={isJoining}
+            error={error}
+            onProceed={(video, audio) => {
+              setInitialAV({ video, audio });
+              handleJoin(prejoin.name, prejoin.room);
+            }}
+            onCancel={() => {
+              setPrejoin(null);
+              setIsJoining(false);
+            }}
+          />
+        ) : (
+          <Lobby
+            defaultName={displayName}
+            isJoining={false}
+            error={error}
+            onJoin={startPreJoin}
+          />
+        )}
       </>
     );
   }
@@ -208,6 +241,8 @@ const App: React.FC = () => {
               participants={participants}
               onLog={addLog}
               onError={showError}
+              initialVideo={initialAV.video}
+              initialAudio={initialAV.audio}
             />
           </div>
         </section>
