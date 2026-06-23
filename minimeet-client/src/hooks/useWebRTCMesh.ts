@@ -17,6 +17,28 @@ import {
   RoomParticipantsError,
 } from "../generated/room";
 
+// Mesh topology connects every peer to every other peer, so upstream
+// bandwidth grows with participant count. Keep calls small.
+export const MESH_MAX_PARTICIPANTS = 5;
+
+// STUN handles most NATs; a TURN relay (configured via env) is required for
+// symmetric NATs. Without TURN, those peers silently fail to connect.
+function buildIceServers(): RTCIceServer[] {
+  const servers: RTCIceServer[] = [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" },
+  ];
+  const turnUrl = process.env.REACT_APP_TURN_URL;
+  if (turnUrl) {
+    servers.push({
+      urls: turnUrl,
+      username: process.env.REACT_APP_TURN_USERNAME,
+      credential: process.env.REACT_APP_TURN_CREDENTIAL,
+    });
+  }
+  return servers;
+}
+
 interface UseWebRTCMeshProps {
   roomId: string;
   localUserId: string;
@@ -38,6 +60,7 @@ interface WebRTCMeshState {
   isLocalVideoEnabled: boolean;
   isLocalAudioEnabled: boolean;
   connectedUserIds: string[];
+  peerStates: Map<string, RTCPeerConnectionState>;
 }
 
 export const useWebRTCMesh = ({
@@ -53,10 +76,15 @@ export const useWebRTCMesh = ({
     isLocalVideoEnabled: true,
     isLocalAudioEnabled: true,
     connectedUserIds: [],
+    peerStates: new Map(),
   });
 
   const peerConnectionsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const remoteStreamsRef = useRef<Map<string, MediaStream>>(new Map());
+  // Which peers we created the offer for (only the offerer renegotiates).
+  const isOffererRef = useRef<Map<string, boolean>>(new Map());
+  // Guards against overlapping ICE-restart attempts per peer.
+  const restartingRef = useRef<Set<string>>(new Set());
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const mountedRef = useRef<boolean>(false);
 
@@ -113,19 +141,48 @@ export const useWebRTCMesh = ({
     });
   }, [roomId]);
 
+  // Recover a failed connection by renegotiating with an ICE-restart offer.
+  // Only the original offerer drives this; the answerer handles the new offer
+  // through the normal webrtc-offer-received path.
+  const maybeRestartIce = useCallback(
+    async (userId: string) => {
+      const pc = peerConnectionsRef.current.get(userId);
+      if (!pc) return;
+      if (!isOffererRef.current.get(userId)) return;
+      if (restartingRef.current.has(userId)) return;
+
+      restartingRef.current.add(userId);
+      try {
+        onLog(`Attempting ICE restart for ${userId}`);
+        const offer = await pc.createOffer({ iceRestart: true });
+        await pc.setLocalDescription(offer);
+        socketService.socket?.emit(
+          "webrtc-offer",
+          encode(WebRTCOffer, {
+            sdp: offer.sdp ?? "",
+            fromUserId: localUserId,
+            toUserId: userId,
+            roomId,
+          }),
+        );
+      } catch (e: any) {
+        onError(`ICE restart failed for ${userId}: ${e?.message || e}`);
+      } finally {
+        restartingRef.current.delete(userId);
+      }
+    },
+    [localUserId, roomId, onLog, onError],
+  );
+
   const createPeerForUser = useCallback(
     (userId: string, stream: MediaStream): RTCPeerConnection => {
       if (peerConnectionsRef.current.has(userId)) {
         return peerConnectionsRef.current.get(userId)!;
       }
 
-      // WebRTC Configuration
-      const rtcConfig: RTCConfiguration = {
-        iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
-      };
+      const pc = new RTCPeerConnection({ iceServers: buildIceServers() });
 
       onLog(`Creating peer connection for ${userId}`);
-      const pc = new RTCPeerConnection(rtcConfig);
 
       // Add local tracks
       stream.getTracks().forEach((track) => {
@@ -160,21 +217,16 @@ export const useWebRTCMesh = ({
           `Remote track received from ${userId} (kind: ${event.track.kind})`,
         );
 
-        // Get or create remote stream for this user
         let remoteStream = remoteStreamsRef.current.get(userId);
-
         if (!remoteStream) {
-          // Create new stream if it doesn't exist
           remoteStream = new MediaStream();
           remoteStreamsRef.current.set(userId, remoteStream);
           onLog(`Created new remote stream for ${userId}`);
         }
 
-        // Add the track to the stream
         remoteStream.addTrack(event.track);
         onLog(`Added ${event.track.kind} track to stream for ${userId}`);
 
-        // Update state to trigger re-render
         setState((prev) => ({
           ...prev,
           remoteStreams: new Map(remoteStreamsRef.current),
@@ -182,32 +234,33 @@ export const useWebRTCMesh = ({
         }));
       };
 
-      // Handle connection state changes
+      // Track and surface connection state; recover on failure.
       pc.onconnectionstatechange = () => {
-        onLog(`PC state for ${userId}: ${pc.connectionState}`);
-        if (
-          pc.connectionState === "failed" ||
-          pc.connectionState === "disconnected"
-        ) {
-          onLog(`Connection to ${userId} ${pc.connectionState}`);
+        const cs = pc.connectionState;
+        onLog(`PC state for ${userId}: ${cs}`);
+        setState((prev) => {
+          const peerStates = new Map(prev.peerStates);
+          peerStates.set(userId, cs);
+          return { ...prev, peerStates };
+        });
+        if (cs === "failed") {
+          void maybeRestartIce(userId);
         }
       };
 
       peerConnectionsRef.current.set(userId, pc);
       return pc;
     },
-    [localUserId, roomId, onLog, onError],
+    [localUserId, roomId, onLog, onError, maybeRestartIce],
   );
 
   const startMeshCall = useCallback(async () => {
     try {
       onLog("Starting mesh call...");
 
-      // Get local media
       const stream = await ensureLocalMedia();
 
-      // Get all participants
-      const participants = await getRoomParticipants();
+      let participants = await getRoomParticipants();
       onLog(`Found ${participants.length} other participants`);
 
       if (participants.length === 0) {
@@ -215,12 +268,19 @@ export const useWebRTCMesh = ({
         return;
       }
 
-      // Create peer connection for each participant
+      // Enforce the mesh capacity ceiling.
+      if (participants.length + 1 > MESH_MAX_PARTICIPANTS) {
+        onError(
+          `Mesh calls support up to ${MESH_MAX_PARTICIPANTS} people; connecting to the first ${MESH_MAX_PARTICIPANTS - 1}.`,
+        );
+        participants = participants.slice(0, MESH_MAX_PARTICIPANTS - 1);
+      }
+
       for (const participant of participants) {
         onLog(`Connecting to ${participant.username}`);
         const pc = createPeerForUser(participant.id, stream);
+        isOffererRef.current.set(participant.id, true);
 
-        // Create and send offer
         const offer = await pc.createOffer({
           offerToReceiveAudio: true,
           offerToReceiveVideo: true,
@@ -240,10 +300,7 @@ export const useWebRTCMesh = ({
         onLog(`Offer sent to ${participant.username}`);
       }
 
-      setState((prev) => ({
-        ...prev,
-        isCallActive: true,
-      }));
+      setState((prev) => ({ ...prev, isCallActive: true }));
     } catch (e: any) {
       onError(`Failed to start mesh call: ${e?.message || e}`);
     }
@@ -261,13 +318,12 @@ export const useWebRTCMesh = ({
     onLog("Ending mesh call");
 
     try {
-      // Close all peer connections
       peerConnectionsRef.current.forEach((pc, userId) => {
         pc.onicecandidate = null;
         pc.ontrack = null;
+        pc.onconnectionstatechange = null;
         pc.close();
 
-        // Notify peer
         try {
           socketService.socket?.emit(
             "webrtc-hang-up",
@@ -278,8 +334,9 @@ export const useWebRTCMesh = ({
 
       peerConnectionsRef.current.clear();
       remoteStreamsRef.current.clear();
+      isOffererRef.current.clear();
+      restartingRef.current.clear();
 
-      // Stop local media
       if (state.localStream) {
         state.localStream.getTracks().forEach((t) => t.stop());
       }
@@ -293,6 +350,7 @@ export const useWebRTCMesh = ({
         isLocalVideoEnabled: true,
         isLocalAudioEnabled: true,
         connectedUserIds: [],
+        peerStates: new Map(),
       });
     }
   }, [roomId, state.localStream, onLog]);
@@ -333,6 +391,10 @@ export const useWebRTCMesh = ({
         onLog(`Offer received from ${data.fromUserId}`);
         const stream = await ensureLocalMedia();
         const pc = createPeerForUser(data.fromUserId, stream);
+        // We answer this peer; the remote side renegotiates if needed.
+        if (!isOffererRef.current.has(data.fromUserId)) {
+          isOffererRef.current.set(data.fromUserId, false);
+        }
 
         await pc.setRemoteDescription({ type: "offer", sdp: data.sdp });
         const answer = await pc.createAnswer();
@@ -348,10 +410,7 @@ export const useWebRTCMesh = ({
           }),
         );
 
-        setState((prev) => ({
-          ...prev,
-          isCallActive: true,
-        }));
+        setState((prev) => ({ ...prev, isCallActive: true }));
         onLog(`Answer sent to ${data.fromUserId}`);
       } catch (e: any) {
         onError(`Failed to handle offer: ${e?.message || e}`);
@@ -399,24 +458,27 @@ export const useWebRTCMesh = ({
 
       onLog(`${data.fromUserId} ended the call`);
 
-      // Close connection to this user
       const pc = peerConnectionsRef.current.get(data.fromUserId);
       if (pc) {
         pc.close();
         peerConnectionsRef.current.delete(data.fromUserId);
       }
-
-      // Remove remote stream
       remoteStreamsRef.current.delete(data.fromUserId);
+      isOffererRef.current.delete(data.fromUserId);
+      restartingRef.current.delete(data.fromUserId);
 
-      // Update state
-      setState((prev) => ({
-        ...prev,
-        remoteStreams: new Map(remoteStreamsRef.current),
-        connectedUserIds: Array.from(remoteStreamsRef.current.keys()),
-        isCallActive:
-          remoteStreamsRef.current.size > 0 || prev.localStream !== null,
-      }));
+      setState((prev) => {
+        const peerStates = new Map(prev.peerStates);
+        peerStates.delete(data.fromUserId);
+        return {
+          ...prev,
+          remoteStreams: new Map(remoteStreamsRef.current),
+          connectedUserIds: Array.from(remoteStreamsRef.current.keys()),
+          peerStates,
+          isCallActive:
+            remoteStreamsRef.current.size > 0 || prev.localStream !== null,
+        };
+      });
     };
 
     s.on("webrtc-offer-received", onOffer);

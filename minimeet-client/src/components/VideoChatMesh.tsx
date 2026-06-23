@@ -1,11 +1,26 @@
 import React, { useEffect, useRef } from "react";
-import { useWebRTCMesh } from "../hooks/useWebRTCMesh";
+import { useWebRTCMesh, MESH_MAX_PARTICIPANTS } from "../hooks/useWebRTCMesh";
 import "../style/VideoChat.css";
 
 interface Participant {
   id: string;
   username: string;
   email: string;
+}
+
+// Human-readable label for a peer's connection state (null when connected).
+function connectionLabel(state?: RTCPeerConnectionState): string | null {
+  switch (state) {
+    case "new":
+    case "connecting":
+      return "Connecting…";
+    case "disconnected":
+      return "Reconnecting…";
+    case "failed":
+      return "Connection failed";
+    default:
+      return null;
+  }
 }
 
 interface VideoChatMeshProps {
@@ -36,6 +51,7 @@ const VideoChatMesh: React.FC<VideoChatMeshProps> = ({
     isLocalVideoEnabled,
     isLocalAudioEnabled,
     remoteStreams,
+    peerStates,
   } = useWebRTCMesh({
     roomId,
     localUserId: currentUserId,
@@ -95,6 +111,13 @@ const VideoChatMesh: React.FC<VideoChatMeshProps> = ({
         )}
       </div>
 
+      {others.length + 1 > MESH_MAX_PARTICIPANTS && (
+        <div className="video-cap-notice">
+          Mesh calls work best with up to {MESH_MAX_PARTICIPANTS} people; extra
+          participants may not connect.
+        </div>
+      )}
+
       <div className={`video-grid video-grid-${totalParticipants}`}>
         {/* Local video */}
         <div className="video-tile local-video">
@@ -108,6 +131,7 @@ const VideoChatMesh: React.FC<VideoChatMeshProps> = ({
         {/* Remote videos - one per connected participant */}
         {connectedUserIds.map((userId: string) => {
           const participant = participants.find((p) => p.id === userId);
+          const statusLabel = connectionLabel(peerStates.get(userId));
           return (
             <div key={userId} className="video-tile remote-video">
               <div className="video-label">{participant?.username || "User"}</div>
@@ -125,6 +149,7 @@ const VideoChatMesh: React.FC<VideoChatMeshProps> = ({
                 playsInline
                 className="video-element"
               />
+              {statusLabel && <div className="video-status">{statusLabel}</div>}
             </div>
           );
         })}
