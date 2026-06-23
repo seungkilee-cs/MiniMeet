@@ -305,12 +305,12 @@ npm start
 
 ### Usage
 
-1. **Authentication**: Enter a user ID and generate an authentication token
-2. **Connection**: Connect to the server using the generated token
-3. **Join Room**: Enter a room ID or search for existing rooms
-4. **Chat**: Send and receive real-time messages
-5. **Video Call**: Start video calls with other participants
-6. **Admin Panel**: Access development tools (development mode only)
+1. **Lobby**: Enter a display name and a room, then continue
+2. **Green room**: Preview your camera and choose your initial mic/cam state
+3. **Call**: You land in the video stage — start the call to connect to others
+4. **Chat & members**: Use the side drawer (Members / Chat tabs); pin a tile or
+   watch the active-speaker highlight during the call
+5. **Admin Panel**: Open from the room rail (development tooling)
 
 ## Development
 
@@ -337,6 +337,22 @@ npm run build
 cd minimeet-client
 npm run build
 ```
+
+### Protocol Buffers
+
+All real-time Socket.IO traffic (WebRTC signaling, chat, room events) is encoded
+as binary Protocol Buffers defined in `proto/` and shared by client and server.
+Code generation uses [Buf](https://buf.build) + ts-proto, so no system `protoc`
+binary is required:
+
+```bash
+# from the repo root
+npm install        # installs buf + ts-proto
+npm run proto:gen  # regenerates minimeet-{server,client}/src/generated
+```
+
+Never hand-edit `src/generated/*`; change the `.proto` files and regenerate.
+See `proto/README.md` for the schema-evolution rules.
 
 ### Docker Development
 
@@ -383,6 +399,12 @@ SOCKET_CORS_ORIGIN=http://localhost:3000
 REACT_APP_API_URL=http://localhost:3001
 REACT_APP_SOCKET_URL=http://localhost:3001
 
+# TURN relay — required for calls between peers behind symmetric NAT.
+# With STUN only (the default), those peers silently fail to connect.
+REACT_APP_TURN_URL=turn:turn.example.com:3478
+REACT_APP_TURN_USERNAME=turn_user
+REACT_APP_TURN_CREDENTIAL=turn_password
+
 # Development Settings
 REACT_APP_ENV=development
 ```
@@ -400,6 +422,9 @@ REACT_APP_ENV=development
 - Check browser WebRTC support (Chrome, Firefox, Safari recommended)
 - Verify HTTPS is used in production (required for WebRTC)
 - Check firewall settings for UDP traffic
+- Configure a TURN relay (`REACT_APP_TURN_URL` / `_USERNAME` / `_CREDENTIAL`);
+  with STUN only, peers behind symmetric NAT cannot connect
+- Mesh topology targets small calls (up to ~5 participants)
 
 **Socket.IO Connection Problems**
 - Verify CORS configuration matches frontend URL
