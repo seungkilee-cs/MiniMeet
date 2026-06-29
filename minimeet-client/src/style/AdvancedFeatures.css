@@ -5,20 +5,23 @@
    ======================================== */
 
 .skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--color-bg-tertiary) 25%,
-    var(--color-bg-secondary) 50%,
-    var(--color-bg-tertiary) 75%
-  );
+  background: linear-gradient(90deg,
+      var(--color-bg-tertiary) 25%,
+      var(--color-bg-secondary) 50%,
+      var(--color-bg-tertiary) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
   border-radius: var(--radius-md);
 }
 
 @keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 .skeleton-text {
@@ -63,39 +66,55 @@
 }
 
 .toast {
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border-primary);
+  background: rgba(20, 24, 41, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--radius-lg);
   padding: var(--space-3) var(--space-4);
-  box-shadow: var(--shadow-xl);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  animation: toastSlideIn 300ms ease-out;
+  animation: toastBounceIn 400ms cubic-bezier(0.68, -0.55, 0.265, 1.55);
   pointer-events: all;
+  position: relative;
+  overflow: hidden;
 }
 
-@keyframes toastSlideIn {
-  from {
+@keyframes toastBounceIn {
+  0% {
     opacity: 0;
-    transform: translateX(100%);
+    transform: translateX(100%) scale(0.9);
   }
-  to {
+
+  50% {
     opacity: 1;
-    transform: translateX(0);
+    transform: translateX(-5%) scale(1.02);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
   }
 }
 
+.toast.toast-success,
 .toast.success {
   border-left: 3px solid var(--color-success);
+  box-shadow: -4px 0 15px rgba(16, 217, 122, 0.2), 0 8px 32px 0 rgba(0, 0, 0, 0.3);
 }
 
+.toast.toast-error,
 .toast.error {
   border-left: 3px solid var(--color-danger);
+  box-shadow: -4px 0 15px rgba(255, 0, 128, 0.2), 0 8px 32px 0 rgba(0, 0, 0, 0.3);
 }
 
+.toast.toast-info,
 .toast.info {
   border-left: 3px solid var(--color-info);
+  box-shadow: -4px 0 15px rgba(0, 217, 255, 0.2), 0 8px 32px 0 rgba(0, 0, 0, 0.3);
 }
 
 .toast.warning {
@@ -122,17 +141,43 @@
 .toast-close {
   background: none;
   border: none;
-  color: var(--color-text-tertiary);
+  color: rgba(255, 255, 255, 0.5);
   cursor: pointer;
   padding: var(--space-1);
   min-width: auto;
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
   line-height: 1;
-  transition: all var(--transition-fast) ease;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: none;
 }
 
 .toast-close:hover {
-  color: var(--color-text-primary);
+  color: #ffffff;
+  transform: scale(1.1);
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+
+.toast-progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.3);
+  width: 100%;
+  transform-origin: left;
+  animation: toastProgress linear forwards;
+}
+
+@keyframes toastProgress {
+  0% {
+    transform: scaleX(1);
+  }
+
+  100% {
+    transform: scaleX(0);
+  }
 }
 
 /* ========================================
@@ -154,8 +199,13 @@
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 .modal {
@@ -175,6 +225,7 @@
     opacity: 0;
     transform: translateY(50px) scale(0.95);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -250,9 +301,13 @@
 }
 
 @keyframes typingBounce {
-  0%, 60%, 100% {
+
+  0%,
+  60%,
+  100% {
     transform: translateY(0);
   }
+
   30% {
     transform: translateY(-6px);
   }
@@ -285,10 +340,21 @@
   transition: all 200ms ease;
 }
 
-.quality-bar:nth-child(1) { height: 6px; }
-.quality-bar:nth-child(2) { height: 10px; }
-.quality-bar:nth-child(3) { height: 14px; }
-.quality-bar:nth-child(4) { height: 18px; }
+.quality-bar:nth-child(1) {
+  height: 6px;
+}
+
+.quality-bar:nth-child(2) {
+  height: 10px;
+}
+
+.quality-bar:nth-child(3) {
+  height: 14px;
+}
+
+.quality-bar:nth-child(4) {
+  height: 18px;
+}
 
 .connection-quality.excellent .quality-bar {
   background: var(--color-success);
@@ -435,7 +501,7 @@
     right: var(--space-2);
     max-width: none;
   }
-  
+
   .modal {
     width: 95%;
     max-height: 95vh;

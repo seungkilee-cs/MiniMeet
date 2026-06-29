@@ -58,10 +58,13 @@
 .admin-tabs {
   display: flex;
   gap: var(--space-1);
-  background: var(--color-bg-tertiary);
+  background: rgba(20, 24, 41, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   padding: var(--space-1);
   border-radius: var(--radius-lg);
-  border: 2px solid var(--color-border-subtle);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
 }
 
 .admin-tab {
@@ -111,22 +114,21 @@
 
 /* Cards */
 .admin-card {
-  background: linear-gradient(135deg, var(--color-bg-card) 0%, var(--color-bg-secondary) 100%);
-  border: 2px solid var(--color-border-subtle);
-  border-radius: var(--radius-xl);
-  box-shadow: 
-    var(--shadow-lg),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(8px);
+  background: rgba(20, 24, 41, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-2xl);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
   overflow: hidden;
 }
 
 .admin-card-header {
   padding: var(--space-4) var(--space-6);
-  border-bottom: 2px solid var(--color-border-subtle);
-  background: linear-gradient(135deg, 
-    rgba(255, 0, 128, 0.05) 0%, 
-    transparent 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(135deg,
+      rgba(255, 0, 128, 0.05) 0%,
+      transparent 100%);
 }
 
 .admin-card-header h3 {
@@ -437,8 +439,13 @@
 }
 
 @keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 /* Participants Section */
@@ -463,7 +470,7 @@
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
-.admin-room-header > div:first-child {
+.admin-room-header>div:first-child {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -538,33 +545,33 @@
     padding: var(--space-2);
     gap: var(--space-3);
   }
-  
+
   .admin-tabs {
     flex-direction: column;
   }
-  
+
   .admin-tab {
     justify-content: flex-start;
   }
-  
+
   .admin-form {
     grid-template-columns: 1fr;
   }
-  
+
   .admin-card-header,
   .admin-card-body,
   .admin-card-footer {
     padding: var(--space-3) var(--space-4);
   }
-  
+
   .admin-table-container {
     font-size: var(--text-xs);
   }
-  
+
   .admin-participants-grid {
     grid-template-columns: 1fr;
   }
-  
+
   .admin-participant-card {
     flex-direction: column;
     align-items: flex-start;
@@ -576,15 +583,17 @@
   .admin-panel-container {
     padding: var(--space-1);
   }
-  
+
   .admin-button-group {
     flex-direction: column;
   }
-  
+
   .admin-actions {
     flex-direction: column;
   }
-}/* Se
+}
+
+/* Se
 arch Components */
 .search-container {
   position: relative;
@@ -607,7 +616,7 @@ arch Components */
   font-family: var(--font-mono);
   outline: none;
   transition: all var(--transition-smooth) ease;
-  box-shadow: 
+  box-shadow:
     inset 0 2px 4px rgba(0, 0, 0, 0.1),
     0 0 0 0 var(--color-accent);
 }
@@ -615,7 +624,7 @@ arch Components */
 .search-input:focus {
   border-color: var(--color-accent);
   background: var(--color-bg-card);
-  box-shadow: 
+  box-shadow:
     inset 0 2px 4px rgba(0, 0, 0, 0.1),
     0 0 0 3px rgba(0, 217, 255, 0.2),
     var(--color-accent-glow);
@@ -634,8 +643,17 @@ arch Components */
 }
 
 @keyframes searchPulse {
-  0%, 100% { opacity: 0.6; transform: translateY(-50%) scale(1); }
-  50% { opacity: 1; transform: translateY(-50%) scale(1.1); }
+
+  0%,
+  100% {
+    opacity: 0.6;
+    transform: translateY(-50%) scale(1);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translateY(-50%) scale(1.1);
+  }
 }
 
 .search-overlay {
@@ -655,7 +673,7 @@ arch Components */
   background: var(--color-bg-elevated);
   border: 2px solid var(--color-accent);
   border-radius: var(--radius-lg);
-  box-shadow: 
+  box-shadow:
     var(--color-accent-glow),
     0 8px 24px rgba(0, 0, 0, 0.3);
   backdrop-filter: blur(8px);
@@ -671,6 +689,7 @@ arch Components */
     opacity: 0;
     transform: translateY(-10px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -759,14 +778,17 @@ arch Components */
 
 /* Miami Vice / Synthwave Animations */
 @keyframes neonGlow {
-  0%, 100% {
-    box-shadow: 
+
+  0%,
+  100% {
+    box-shadow:
       0 0 5px var(--color-accent),
       0 0 10px var(--color-accent),
       0 0 15px var(--color-accent);
   }
+
   50% {
-    box-shadow: 
+    box-shadow:
       0 0 10px var(--color-accent),
       0 0 20px var(--color-accent),
       0 0 30px var(--color-accent);
@@ -778,6 +800,7 @@ arch Components */
     transform: translateX(-100%);
     opacity: 0;
   }
+
   to {
     transform: translateX(0);
     opacity: 1;
@@ -785,10 +808,13 @@ arch Components */
 }
 
 @keyframes synthPulse {
-  0%, 100% {
+
+  0%,
+  100% {
     background: linear-gradient(45deg, var(--color-primary), var(--color-accent));
     transform: scale(1);
   }
+
   50% {
     background: linear-gradient(45deg, var(--color-accent), var(--color-secondary));
     transform: scale(1.05);
@@ -799,6 +825,7 @@ arch Components */
   0% {
     background-position: 0% 0%;
   }
+
   100% {
     background-position: 100% 100%;
   }
@@ -818,10 +845,10 @@ arch Components */
   left: -100%;
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, 
-    transparent, 
-    rgba(255, 255, 255, 0.2), 
-    transparent);
+  background: linear-gradient(90deg,
+      transparent,
+      rgba(255, 255, 255, 0.2),
+      transparent);
   transition: left 0.5s ease;
 }
 
@@ -847,11 +874,11 @@ arch Components */
   left: 0;
   right: 0;
   height: 2px;
-  background: linear-gradient(90deg, 
-    var(--color-primary), 
-    var(--color-accent), 
-    var(--color-secondary),
-    var(--color-primary));
+  background: linear-gradient(90deg,
+      var(--color-primary),
+      var(--color-accent),
+      var(--color-secondary),
+      var(--color-primary));
   background-size: 200% 100%;
   animation: gridScan 3s linear infinite;
 }
@@ -881,23 +908,42 @@ arch Components */
 }
 
 @keyframes warningSlide {
-  0%, 100% { left: -30px; opacity: 0; }
-  50% { left: 10px; opacity: 1; }
+
+  0%,
+  100% {
+    left: -30px;
+    opacity: 0;
+  }
+
+  50% {
+    left: 10px;
+    opacity: 1;
+  }
 }
 
 .admin-btn-evict-all:hover {
   background: var(--color-danger);
   color: var(--color-bg-primary);
-  box-shadow: 
+  box-shadow:
     var(--color-danger-glow),
     0 0 20px var(--color-warning);
   animation: shake 0.5s ease-in-out;
 }
 
 @keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-2px); }
-  75% { transform: translateX(2px); }
+
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  25% {
+    transform: translateX(-2px);
+  }
+
+  75% {
+    transform: translateX(2px);
+  }
 }
 
 /* Enhanced loading animation */
@@ -923,10 +969,10 @@ arch Components */
   left: -100%;
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, 
-    transparent, 
-    rgba(0, 217, 255, 0.1), 
-    transparent);
+  background: linear-gradient(90deg,
+      transparent,
+      rgba(0, 217, 255, 0.1),
+      transparent);
   transition: left 0.6s ease;
 }
 
@@ -936,7 +982,7 @@ arch Components */
 
 .admin-participant-card:hover {
   transform: translateY(-2px);
-  box-shadow: 
+  box-shadow:
     0 4px 12px rgba(0, 0, 0, 0.3),
     0 0 20px rgba(0, 217, 255, 0.3);
 }
@@ -944,9 +990,9 @@ arch Components */
 /* Room header with special effects */
 .admin-room-header {
   position: relative;
-  background: linear-gradient(135deg, 
-    var(--color-bg-tertiary) 0%, 
-    var(--color-bg-elevated) 100%);
+  background: linear-gradient(135deg,
+      var(--color-bg-tertiary) 0%,
+      var(--color-bg-elevated) 100%);
 }
 
 .admin-room-header::after {
@@ -956,10 +1002,10 @@ arch Components */
   left: 0;
   right: 0;
   height: 2px;
-  background: linear-gradient(90deg, 
-    var(--color-accent), 
-    var(--color-primary), 
-    var(--color-accent));
+  background: linear-gradient(90deg,
+      var(--color-accent),
+      var(--color-primary),
+      var(--color-accent));
   background-size: 200% 100%;
   animation: gridScan 4s linear infinite;
 }
@@ -967,9 +1013,10 @@ arch Components */
 /* Responsive animations */
 @media (max-width: 768px) {
   .admin-card {
-    animation: none; /* Reduce animations on mobile for performance */
+    animation: none;
+    /* Reduce animations on mobile for performance */
   }
-  
+
   .admin-btn-primary:hover::before {
     display: none;
   }

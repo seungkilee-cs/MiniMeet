@@ -55,7 +55,7 @@ export class AnalyticsService {
   async trackRoomJoin(
     userId: string,
     roomId: string,
-    metadata?: any,
+    metadata?: Record<string, unknown>,
   ): Promise<void> {
     await this.trackEvent('room_join', userId, roomId, metadata);
   }
@@ -122,9 +122,9 @@ export class AnalyticsService {
     callId: string;
     userId: string;
     roomId: string;
-    videoStats?: any;
-    audioStats?: any;
-    networkStats?: any;
+    videoStats?: Record<string, number>;
+    audioStats?: Record<string, number>;
+    networkStats?: Record<string, unknown>;
   }): Promise<void> {
     try {
       await this.metricsModel.create({
@@ -199,10 +199,10 @@ export class AnalyticsService {
 
     // Calculate averages
     const avgVideoStats = this.calculateAverageStats(
-      metrics.map((m) => m.videoStats),
+      metrics.map((m) => m.videoStats as Record<string, unknown>),
     );
     const avgAudioStats = this.calculateAverageStats(
-      metrics.map((m) => m.audioStats),
+      metrics.map((m) => m.audioStats as Record<string, unknown>),
     );
 
     return {
@@ -255,17 +255,17 @@ export class AnalyticsService {
     };
   }
 
-  private calculateAverageStats(statsArray: any[]): any {
+  private calculateAverageStats(statsArray: Record<string, unknown>[]): Record<string, number> {
     const validStats = statsArray.filter((s) => s && Object.keys(s).length > 0);
     if (validStats.length === 0) return {};
 
     const keys = Object.keys(validStats[0]);
-    const averages: any = {};
+    const averages: Record<string, number> = {};
 
     keys.forEach((key) => {
-      const values = validStats
+      const values = (validStats as Record<string, unknown>[])
         .map((s) => s[key])
-        .filter((v) => typeof v === 'number');
+        .filter((v): v is number => typeof v === 'number');
       if (values.length > 0) {
         averages[key] = values.reduce((a, b) => a + b, 0) / values.length;
       }
@@ -274,7 +274,7 @@ export class AnalyticsService {
     return averages;
   }
 
-  private groupByDay(events: any[]): Record<string, number> {
+  private groupByDay(events: AnalyticsEventDocument[]): Record<string, number> {
     return events.reduce(
       (acc, event) => {
         const day = event.timestamp.toISOString().split('T')[0];
@@ -285,7 +285,7 @@ export class AnalyticsService {
     );
   }
 
-  private getTopRooms(events: any[], limit: number): any[] {
+  private getTopRooms(events: AnalyticsEventDocument[], limit: number): Array<{ roomId: string; eventCount: number }> {
     const roomCounts = events.reduce(
       (acc, event) => {
         if (event.roomId) {
@@ -297,7 +297,7 @@ export class AnalyticsService {
     );
 
     return Object.entries(roomCounts)
-      .sort(([, a], [, b]) => (b as number) - (a as number))
+      .sort(([, a], [, b]) => b - a)
       .slice(0, limit)
       .map(([roomId, count]) => ({ roomId, eventCount: count }));
   }

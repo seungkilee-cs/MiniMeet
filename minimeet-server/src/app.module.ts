@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
 import { validationSchema } from './config/env.validation';
 
 import { AppController } from './app.controller';
@@ -13,6 +15,7 @@ import { MessagesModule } from './messages/messages.module';
 import { VideoModule } from './video/video.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { SearchModule } from './search/search.module';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
@@ -24,6 +27,18 @@ import { SearchModule } from './search/search.module';
         allowUnknown: true, // Allow extra env vars not in schema
       },
     }),
+    ThrottlerModule.forRoot([
+      {
+        name: 'short',
+        ttl: 1000, // 1 second window
+        limit: 10, // max 10 requests per second
+      },
+      {
+        name: 'medium',
+        ttl: 60000, // 1 minute window
+        limit: 200, // max 200 requests per minute
+      },
+    ]),
     // MongoDB connection
     MongooseModule.forRootAsync({
       imports: [ConfigModule],
@@ -59,8 +74,15 @@ import { SearchModule } from './search/search.module';
     VideoModule,
     AnalyticsModule,
     SearchModule,
+    HealthModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}
