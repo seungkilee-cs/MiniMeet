@@ -16,6 +16,7 @@ interface AuthSectionProps {
   onUserIdChange: (userId: string) => void;
   onGetToken: () => void;
   token: string;
+  isLoading?: boolean;
 }
 
 const AuthSection: React.FC<AuthSectionProps> = ({
@@ -23,6 +24,7 @@ const AuthSection: React.FC<AuthSectionProps> = ({
   onUserIdChange,
   onGetToken,
   token,
+  isLoading = false,
 }) => {
   const [users, setUsers] = useState<User[]>([]);
   const [userSearch, setUserSearch] = useState("");
@@ -116,8 +118,8 @@ const AuthSection: React.FC<AuthSectionProps> = ({
           />
         )}
         
-        <button onClick={onGetToken} className="auth-button">
-          Get Token
+        <button onClick={onGetToken} className="auth-button" disabled={isLoading}>
+          {isLoading ? <><span className="spinner" /> Getting…</> : "Get Token"}
         </button>
       </div>
       {token && (

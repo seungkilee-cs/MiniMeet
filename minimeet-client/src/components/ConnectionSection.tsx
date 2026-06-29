@@ -18,6 +18,7 @@ interface ConnectionSectionProps {
   onJoinRoom: () => void;
   onLeaveRoom: () => void;
   isConnected: boolean;
+  isConnecting?: boolean;
 }
 
 const ConnectionSection: React.FC<ConnectionSectionProps> = ({
@@ -27,6 +28,7 @@ const ConnectionSection: React.FC<ConnectionSectionProps> = ({
   onJoinRoom,
   onLeaveRoom,
   isConnected,
+  isConnecting = false,
 }) => {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [roomSearch, setRoomSearch] = useState("");
@@ -83,8 +85,18 @@ const ConnectionSection: React.FC<ConnectionSectionProps> = ({
     <div className="connection-section">
       <h3 className="connection-title">2. Connect & Join Room</h3>
       <div className="connection-controls">
-        <button onClick={onConnect} className="connect-button" disabled={isConnected}>
-          {isConnected ? "✓ Connected" : "Connect to Server"}
+        <button
+          onClick={onConnect}
+          className="connect-button"
+          disabled={isConnected || isConnecting}
+        >
+          {isConnecting ? (
+            <><span className="spinner" /> Connecting…</>
+          ) : isConnected ? (
+            "✓ Connected"
+          ) : (
+            "Connect to Server"
+          )}
         </button>
         
         <div className="room-input-toggle">

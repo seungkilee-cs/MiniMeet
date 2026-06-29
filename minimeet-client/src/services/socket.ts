@@ -87,6 +87,23 @@ class SocketService {
     this.socket?.on("messageError", callback);
   }
 
+  // Typing indicators
+  emitTyping(roomId: string) {
+    this.socket?.emit("typing", { roomId });
+  }
+
+  emitStopTyping(roomId: string) {
+    this.socket?.emit("stopTyping", { roomId });
+  }
+
+  onUserTyping(callback: (data: { userId: string; username: string }) => void) {
+    this.socket?.on("userTyping", callback);
+  }
+
+  onUserStoppedTyping(callback: (data: { userId: string }) => void) {
+    this.socket?.on("userStoppedTyping", callback);
+  }
+
   disconnect() {
     this.socket?.disconnect();
   }
