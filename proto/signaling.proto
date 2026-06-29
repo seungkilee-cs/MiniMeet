@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+package minimeet.signaling.v1;
+
+// ---- Client -> Server (outbound from the initiating peer) ----
+
+message WebRTCOffer {
+  string sdp = 1;
+  string from_user_id = 2;
+  string to_user_id = 3;
+  string room_id = 4;
+}
+
+message WebRTCAnswer {
+  string sdp = 1;
+  string from_user_id = 2;
+  string to_user_id = 3;
+  string room_id = 4;
+}
+
+message IceCandidate {
+  string candidate = 1;
+  optional string sdp_mid = 2;
+  optional int32 sdp_m_line_index = 3;
+  string from_user_id = 4;
+  string to_user_id = 5;
+  string room_id = 6;
+}
+
+message HangUp {
+  string to_user_id = 1;
+  string room_id = 2;
+}
+
+message CallRequest {
+  string from_user_id = 1;
+  string to_user_id = 2;
+  string room_id = 3;
+}
+
+message CallResponse {
+  string from_user_id = 1;
+  string to_user_id = 2;
+  string room_id = 3;
+  bool accepted = 4;
+}
+
+// ---- Server -> Target peer (enriched with authenticated identity) ----
+
+message OfferReceived {
+  string sdp = 1;
+  string from_user_id = 2;
+  string to_user_id = 3;
+  string room_id = 4;
+  string from_username = 5;
+}
+
+message AnswerReceived {
+  string sdp = 1;
+  string from_user_id = 2;
+  string to_user_id = 3;
+  string room_id = 4;
+  string from_username = 5;
+}
+
+message IceCandidateReceived {
+  string candidate = 1;
+  optional string sdp_mid = 2;
+  optional int32 sdp_m_line_index = 3;
+  string from_user_id = 4;
+  string to_user_id = 5;
+  string room_id = 6;
+}
+
+message CallEnded {
+  string from_user_id = 1;
+  string to_user_id = 2;
+  string room_id = 3;
+}
+
+message IncomingCall {
+  string from_user_id = 1;
+  string from_username = 2;
+  string to_user_id = 3;
+  string room_id = 4;
+}
+
+message CallAnswered {
+  string from_user_id = 1;
+  string to_user_id = 2;
+  string to_username = 3;
+  string room_id = 4;
+  bool accepted = 5;
+}
