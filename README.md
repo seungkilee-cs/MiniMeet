@@ -1,587 +1,216 @@
 # MiniMeet
 
-Multi-User Video Chat Application using NestJS, TypeScript, TypeORM, Socket.IO, WebRTC
+MiniMeet is a small-team video meeting app built with React, NestJS,
+Socket.IO, WebRTC, Redis, MySQL, MongoDB, Elasticsearch, and shared Protocol
+Buffer wire schemas.
 
-## Overview
+The current product shape is a calls-first room experience: users enter a
+user/display name and room, preview camera/microphone in a green room, join a live stage,
+start a mesh WebRTC call, and use the side drawer for members and chat.
 
-MiniMeet is a real-time video chat application that demonstrates modern web technologies for peer-to-peer communication. The application provides text chat, video calling, and room management capabilities through a responsive web interface.
-
-## Current Status
-
-![Dark Theme](./_screenshots/5.1.Synth/synth_dark.png) 
+![Dark Theme](./_screenshots/5.1.Synth/synth_dark.png)
 ![Light Theme](./_screenshots/5.1.Synth/synth_light.png)
 
-### Implemented Features
+## Documentation
 
-- **Backend API**: NestJS with TypeORM and MySQL database integration
-- **Authentication**: JWT-based authentication with WebSocket security guards
-- **Real-Time Chat**: Socket.IO messaging with message persistence and validation
-- **Video Communication**: WebRTC peer-to-peer video streaming with mesh topology
-- **Frontend Interface**: React + TypeScript client with responsive design
-- **Admin Panel**: Development tools for user and room management
-- **Search Functionality**: User and room search with real-time filtering
-- **Theme System**: Dark/light theme toggle with synthwave aesthetic
+| Document | Purpose |
+| --- | --- |
+| [Development setup](./docs/DEVELOPMENT.md) | Local prerequisites, environment variables, install, run, test, and codegen commands. |
+| [Architecture](./docs/ARCHITECTURE.md) | Client/server modules, storage boundaries, request flow, and runtime topology. |
+| [API reference](./docs/API.md) | HTTP endpoints, request shapes, response notes, and auth/session behavior. |
+| [Realtime protocol](./docs/REALTIME.md) | Socket.IO events, Protocol Buffer payloads, WebRTC signaling, and TURN/STUN notes. |
+| [Operations](./docs/OPERATIONS.md) | Docker services, production settings, security checklist, and troubleshooting. |
+| [Protocol Buffers](./proto/README.md) | Schema layout, Buf/ts-proto generation, and schema evolution rules. |
 
-## Architecture
+Package-level notes are also available in
+[`minimeet-client/README.md`](./minimeet-client/README.md) and
+[`minimeet-server/README.md`](./minimeet-server/README.md).
 
-### System Components
+## Implemented features
 
-**Backend Services**
-- NestJS application server with modular architecture
-- TypeORM for database operations and entity management
-- Socket.IO gateway for real-time communication
-- WebRTC signaling server for peer-to-peer connections
-- JWT authentication with WebSocket security guards
+- Calls-first React shell with lobby, green-room media preview, room rail,
+  video stage, member drawer, chat drawer, admin panel, and dark/light synth
+  theme.
+- JWT-backed HTTP and WebSocket authentication with Redis-backed token sessions.
+- Socket.IO realtime room membership, chat, participant updates, and WebRTC
+  signaling.
+- Binary Protocol Buffer frames for chat, room, and signaling Socket.IO events.
+- Mesh WebRTC calls with per-peer connection state, active-speaker highlight,
+  tile pinning, local mic/camera toggles, and guarded ICE restart attempts.
+- MySQL persistence for users, rooms, and messages through TypeORM.
+- MongoDB analytics collections for activity events and call metrics.
+- Elasticsearch-backed search helpers for messages, users, and rooms.
+- Docker Compose support for MySQL, MongoDB, Redis, and Elasticsearch.
 
-**Frontend Application**
-- React + TypeScript single-page application
-- Socket.IO client for real-time updates
-- WebRTC implementation for video streaming
-- Responsive design with mobile support
-- Theme system with dark/light mode toggle
+## Tech stack
 
-**Data Storage**
-- MySQL database for user accounts, rooms, and messages
-- In-memory session management for active connections
-- Message history persistence with search capabilities
+| Area | Tools |
+| --- | --- |
+| Frontend | React 19, TypeScript, Create React App/react-scripts, Socket.IO client, WebRTC APIs, MUI/Emotion, CSS modules/stylesheets |
+| Backend | NestJS 11, TypeScript 5, Socket.IO gateway, TypeORM, Mongoose, JWT, class-validator/Joi config validation |
+| Storage/runtime | MySQL 8, Redis 7, MongoDB 6, Elasticsearch 8 |
+| Wire format | Protocol Buffers in `proto/`, Buf, ts-proto, `@bufbuild/protobuf` runtime |
+| Tooling | npm, Jest, ESLint, Prettier, Docker Compose |
 
-## Features
+## Repository layout
 
-### User Management
-- JWT-based authentication system
-- User registration and profile management
-- Session management with automatic token refresh
-- Admin panel for user administration (development mode)
-
-### Room Management
-- Create and join video chat rooms
-- Real-time participant tracking
-- Room search functionality
-- Automatic cleanup of inactive rooms
-
-### Communication
-- Real-time text messaging with Socket.IO
-- Message history persistence and retrieval
-- Message search functionality
-- WebRTC peer-to-peer video calls
-- Mesh topology for multi-participant video
-- Audio/video controls (mute, camera toggle)
-
-### User Interface
-- Responsive design for desktop and mobile
-- Dark and light theme support
-- Synthwave-inspired visual design
-- Modal sidebar for in-room experience
-- Real-time status indicators
-- Search bars for users and rooms
-
-## Technology Stack
-
-### Backend
-- **NestJS**: Application framework with dependency injection
-- **TypeScript**: Type-safe development environment
-- **TypeORM**: Database ORM with entity relationships
-- **Socket.IO**: Real-time bidirectional communication
-- **MySQL**: Relational database for data persistence
-- **JWT**: Token-based authentication system
-- **Class Validator**: DTO validation and sanitization
-
-### Frontend
-- **React**: Component-based user interface library
-- **TypeScript**: Static type checking for JavaScript
-- **Socket.IO Client**: Real-time communication with server
-- **WebRTC**: Peer-to-peer video and audio streaming
-- **CSS3**: Modern styling with custom properties
-- **Responsive Design**: Mobile-first approach
-
-### Development Tools
-- **Docker Compose**: Containerized development environment
-- **ESLint**: Code quality and consistency
-- **Prettier**: Code formatting
-- **Hot Reload**: Development server with live updates
-
-## System Architecture
-
-### Application Structure
-
-```
-┌─────────────────────┐    ┌─────────────────────────────┐
-│   React Frontend    │    │      NestJS Backend         │
-│                     │    │                             │
-│  ┌───────────────┐  │    │  ┌─────────────────────────┐│
-│  │ Chat Interface│  │◄──►│  │    Socket.IO Gateway    ││
-│  └───────────────┘  │    │  │   (Real-time Events)    ││
-│  ┌───────────────┐  │    │  └─────────────────────────┘│
-│  │ Video Calling │  │◄──►│  ┌─────────────────────────┐│
-│  └───────────────┘  │    │  │   WebRTC Signaling      ││
-│  ┌───────────────┐  │    │  │    (Video Streams)      ││
-│  │ Admin Panel   │  │◄──►│  └─────────────────────────┘│
-│  └───────────────┘  │    │  ┌─────────┬─────────┬─────┐│
-└─────────────────────┘    │  │  Auth   │  Rooms  │Msgs ││
-                           │  │ Service │ Service │Svc  ││
-                           │  └─────────┴─────────┴─────┘│
-                           └─────────────────────────────┘
-                                           │
-                                  ┌────────▼────────┐
-                                  │ MySQL Database  │
-                                  │   (TypeORM)     │
-                                  └─────────────────┘
+```text
+.
+├── README.md                     # Project overview and docs index
+├── README.ko.md                  # Korean overview
+├── docs/                         # Maintainer and developer documentation
+├── proto/                        # Shared protobuf schemas and schema docs
+├── buf.yaml / buf.gen.yaml       # Buf workspace and ts-proto generation config
+├── docker-compose.yml            # Local service dependencies
+├── _scripts/                     # Local service helper scripts
+├── minimeet-client/              # React client
+│   └── src/
+│       ├── components/           # Lobby, green room, video, chat, admin UI
+│       ├── hooks/                # WebRTC mesh hook
+│       ├── services/             # REST, Socket.IO, protobuf codec wrappers
+│       ├── generated/            # Generated protobuf TypeScript (do not edit)
+│       └── style/                # App and theme styles
+└── minimeet-server/              # NestJS API and realtime server
+    └── src/
+        ├── auth/                 # JWT tokens and Redis sessions
+        ├── users/                # User CRUD
+        ├── rooms/                # Room CRUD and participants
+        ├── messages/             # Message persistence/history
+        ├── video/                # Socket.IO gateway and WebRTC signaling
+        ├── analytics/            # MongoDB analytics/call metrics
+        ├── search/               # Elasticsearch search helpers
+        ├── common/               # Redis, sessions, socket mapping, protobuf codec
+        └── generated/            # Generated protobuf TypeScript (do not edit)
 ```
 
-### Data Flow
+## Quick start
 
-```
-User Authentication:
-Client → JWT Request → NestJS Auth → Database → JWT Token → Client
+### 1. Install dependencies
 
-Real-time Chat:
-Client → Socket.IO → Message Gateway → Database → Broadcast → All Clients
-
-Video Calling:
-Client A → WebRTC Offer → Signaling Server → Client B
-Client B → WebRTC Answer → Signaling Server → Client A
-Direct P2P Connection Established
-
-Room Management:
-Client → Join Room → Room Service → Database Update → Participant Broadcast
-```
-
-## Project Structure
-
-### Backend (minimeet-server)
-
-```
-src/
-├── auth/              # JWT authentication and WebSocket guards
-├── users/             # User management and profiles
-├── rooms/             # Room creation and participant management
-├── messages/          # Chat messaging with persistence
-├── video/             # WebRTC signaling gateway
-├── webrtc/            # WebRTC connection management
-├── search/            # Message and user search functionality
-├── analytics/         # Usage analytics and monitoring
-├── config/            # Application configuration
-└── common/            # Shared utilities and guards
-```
-
-### Frontend (minimeet-client)
-
-```
-src/
-├── components/        # React UI components
-│   ├── AuthSection.tsx
-│   ├── ChatRoom.tsx
-│   ├── VideoChatMesh.tsx
-│   ├── AdminPanel.tsx
-│   ├── UserSearchBar.tsx
-│   ├── RoomSearchBar.tsx
-│   └── ThemeToggle.tsx
-├── services/          # API and Socket.IO clients
-├── hooks/             # Custom React hooks
-├── types/             # TypeScript type definitions
-├── style/             # CSS modules and themes
-└── utils/             # Utility functions
-```
-
-### Database Schema
-
-```
-┌─────────────┐     ┌─────────────────┐     ┌─────────────┐
-│    User     │     │ RoomParticipant │     │    Room     │
-├─────────────┤     ├─────────────────┤     ├─────────────┤
-│ id (PK)     │◄───►│ userId (FK)     │◄───►│ id (PK)     │
-│ username    │     │ roomId (FK)     │     │ name        │
-│ email       │     │ joinedAt        │     │ createdAt   │
-│ createdAt   │     └─────────────────┘     │ maxUsers    │
-└─────────────┘                             └─────────────┘
-       │                                           │
-       │                                           │
-       ▼                                           ▼
-┌─────────────┐                           ┌─────────────┐
-│   Message   │                           │ CallSession │
-├─────────────┤                           ├─────────────┤
-│ id (PK)     │                           │ id (PK)     │
-│ content     │                           │ roomId (FK) │
-│ senderId(FK)│                           │ startedAt   │
-│ roomId (FK) │                           │ endedAt     │
-│ timestamp   │                           │ participants│
-└─────────────┘                           └─────────────┘
-```
-
-### API Endpoints
-
-**Authentication**
-- `POST /auth/token` - Generate JWT token for user
-- `GET /auth/validate` - Validate existing token
-
-**Users**
-- `GET /users` - List all users (admin)
-- `POST /users` - Create new user (admin)
-- `PUT /users/:id` - Update user (admin)
-- `DELETE /users/:id` - Delete user (admin)
-
-**Rooms**
-- `GET /rooms` - List all rooms
-- `POST /rooms` - Create new room (admin)
-- `PUT /rooms/:id` - Update room (admin)
-- `DELETE /rooms/:id` - Delete room (admin)
-
-**Messages**
-- `GET /messages/:roomId` - Get room message history
-- `POST /messages/search` - Search messages by content
-
-### WebSocket Events
-
-**Room Management**
-- `joinRoom` - Join a chat room
-- `leaveRoom` - Leave current room
-- `participantsUpdate` - Broadcast participant changes
-
-**Messaging**
-- `sendMessage` - Send chat message
-- `newMessage` - Receive new messages
-- `loadMessageHistory` - Load chat history
-- `messageError` - Handle message validation errors
-
-**WebRTC Signaling**
-- `webrtc-offer` - Initiate video call
-- `webrtc-answer` - Respond to video call
-- `ice-candidate` - Exchange network information
-- `call-ended` - Handle call termination
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 16+ and npm
-- MySQL 8.0+
-- Modern web browser with WebRTC support
-
-### Installation
-
-1. Clone the repository
 ```bash
-git clone <repository-url>
-cd minimeet
-```
+# shared protobuf tooling
+npm install
 
-2. Install dependencies
-```bash
-# Backend
+# backend
 cd minimeet-server
 npm install
 
-# Frontend
+# frontend
 cd ../minimeet-client
 npm install
 ```
 
-3. Configure database
+### 2. Start local infrastructure
+
 ```bash
-# Create MySQL database
-mysql -u root -p
-CREATE DATABASE minimeet;
+# from repo root
+docker-compose up -d mysql mongodb redis elasticsearch
 ```
 
-4. Set environment variables
+The Compose file exposes MySQL `3306`, MongoDB `27017`, Redis `6379`, and
+Elasticsearch `9200` on localhost.
+
+### 3. Configure backend environment
+
 ```bash
-# minimeet-server/.env
-DATABASE_HOST=localhost
-DATABASE_PORT=3306
-DATABASE_USERNAME=root
-DATABASE_PASSWORD=your_password
-DATABASE_NAME=minimeet
-JWT_SECRET=your_jwt_secret
+cp minimeet-server/.env.example minimeet-server/.env
 ```
 
-5. Start the application
+For local Docker services, the example values are already aligned with the
+Compose defaults. `JWT_SECRET` must be at least 32 characters because startup
+validation enforces that minimum.
+
+### 4. Run backend and frontend
+
 ```bash
-# Start backend (from minimeet-server)
+# terminal 1
+cd minimeet-server
 npm run start:dev
 
-# Start frontend (from minimeet-client)
+# terminal 2
+cd minimeet-client
 npm start
 ```
 
-### Usage
+Open <http://localhost:3000>. The API and Socket.IO server default to
+<http://localhost:3001>.
 
-1. **Lobby**: Enter a display name and a room, then continue
-2. **Green room**: Preview your camera and choose your initial mic/cam state
-3. **Call**: You land in the video stage — start the call to connect to others
-4. **Chat & members**: Use the side drawer (Members / Chat tabs); pin a tile or
-   watch the active-speaker highlight during the call
-5. **Admin Panel**: Open from the room rail (development tooling)
-
-## Development
-
-### Running Tests
+## Common commands
 
 ```bash
-# Backend tests
+# protobuf generation/lint from repo root
+npm run proto:gen
+npm run proto:lint
+
+# backend checks
 cd minimeet-server
+npm run build
 npm run test
+npm run test:e2e
 
-# Frontend tests
-cd minimeet-client
-npm test
-```
-
-### Building for Production
-
-```bash
-# Backend
-cd minimeet-server
-npm run build
-
-# Frontend
+# frontend checks
 cd minimeet-client
 npm run build
+CI=true npm test -- --watchAll=false
 ```
 
-### Protocol Buffers
+## Runtime configuration
 
-All real-time Socket.IO traffic (WebRTC signaling, chat, room events) is encoded
-as binary Protocol Buffers defined in `proto/` and shared by client and server.
-Code generation uses [Buf](https://buf.build) + ts-proto, so no system `protoc`
-binary is required:
+### Backend (`minimeet-server/.env`)
 
-```bash
-# from the repo root
-npm install        # installs buf + ts-proto
-npm run proto:gen  # regenerates minimeet-{server,client}/src/generated
-```
+| Variable | Purpose | Local default/example |
+| --- | --- | --- |
+| `NODE_ENV` | Runtime mode. Production tightens CORS and disables TypeORM sync. | `development` |
+| `PORT` | HTTP and Socket.IO port. | `3001` |
+| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | MySQL connection for TypeORM entities. | `localhost`, `3306`, `root`, `password`, `minimeet` |
+| `JWT_SECRET`, `JWT_EXPIRES_IN` | JWT signing and display expiration. Secret must be 32+ chars. | see `.env.example`, `24h` |
+| `REDIS_HOST`, `REDIS_PORT` | Redis sessions, room membership, and user-to-socket maps. | `localhost`, `6379` |
+| `SESSION_SECRET` | Optional independent session secret. | unset |
+| `MONGODB_URI` | Analytics/event document store. | `mongodb://localhost:27017/minimeet` |
+| `ELASTICSEARCH_URL` | Search backend URL. | `http://localhost:9200` |
+| `CORS_ORIGINS` | Comma-separated production allowlist. | unset in local dev |
 
-Never hand-edit `src/generated/*`; change the `.proto` files and regenerate.
-See `proto/README.md` for the schema-evolution rules.
+### Frontend (`minimeet-client/.env.local`, optional)
 
-### Docker Development
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `REACT_APP_API_URL` | REST API base URL. | `http://localhost:3001` |
+| `REACT_APP_SOCKET_URL` | Socket.IO base URL. | `http://localhost:3001` |
+| `REACT_APP_TURN_URL` | Optional TURN URL for difficult NAT traversal. | unset |
+| `REACT_APP_TURN_USERNAME` | TURN username. | unset |
+| `REACT_APP_TURN_CREDENTIAL` | TURN credential/password. | unset |
 
-```bash
-# Start all services
-docker-compose up -d
+STUN-only WebRTC works for many local and normal NAT scenarios, but peers behind
+symmetric NAT generally require a TURN relay.
 
-# View logs
-docker-compose logs -f
+## User flow
 
-# Stop services
-docker-compose down
+1. Enter a user/display name and room name in the lobby. The current backend token endpoint expects this value to resolve to an existing user ID, so seed/create a user first when running against a fresh database.
+2. Preview camera/microphone in the green room and choose initial mic/camera
+   state.
+3. Join the Socket.IO room. The backend creates the room on first join when
+   needed and broadcasts participants.
+4. Press **Start Call** once another participant is present.
+5. The WebRTC mesh hook requests local media, creates peer connections for the
+   other room members, and exchanges offers/answers/ICE candidates through the
+   protobuf-backed Socket.IO gateway.
+6. Use the drawer for members/chat, pin a tile, toggle mic/camera, or leave the
+   room from the rail.
 
-# Rebuild containers
-docker-compose up --build
-```
+## Protocol Buffers
 
-### Environment Configuration
+Realtime Socket.IO traffic uses binary protobuf payloads defined in `proto/`.
+The root `npm run proto:gen` command regenerates both
+`minimeet-client/src/generated/` and `minimeet-server/src/generated/`.
+Generated files are committed for reproducible builds but should never be
+edited by hand.
 
-**Backend Environment Variables**
-```bash
-# Database Configuration
-DATABASE_HOST=localhost
-DATABASE_PORT=3306
-DATABASE_USERNAME=root
-DATABASE_PASSWORD=your_password
-DATABASE_NAME=minimeet
+See [proto/README.md](./proto/README.md) and
+[docs/REALTIME.md](./docs/REALTIME.md) before changing event payloads.
 
-# Authentication
-JWT_SECRET=your_jwt_secret_key
-JWT_EXPIRES_IN=24h
+## PR/branch note
 
-# Server Configuration
-PORT=3001
-CORS_ORIGIN=http://localhost:3000
-
-# WebSocket Configuration
-SOCKET_CORS_ORIGIN=http://localhost:3000
-```
-
-**Frontend Environment Variables**
-```bash
-# API Configuration
-REACT_APP_API_URL=http://localhost:3001
-REACT_APP_SOCKET_URL=http://localhost:3001
-
-# TURN relay — required for calls between peers behind symmetric NAT.
-# With STUN only (the default), those peers silently fail to connect.
-REACT_APP_TURN_URL=turn:turn.example.com:3478
-REACT_APP_TURN_USERNAME=turn_user
-REACT_APP_TURN_CREDENTIAL=turn_password
-
-# Development Settings
-REACT_APP_ENV=development
-```
-
-## Troubleshooting
-
-### Common Issues
-
-**Database Connection Errors**
-- Verify MySQL is running and accessible
-- Check database credentials in environment variables
-- Ensure database exists and user has proper permissions
-
-**WebRTC Connection Issues**
-- Check browser WebRTC support (Chrome, Firefox, Safari recommended)
-- Verify HTTPS is used in production (required for WebRTC)
-- Check firewall settings for UDP traffic
-- Configure a TURN relay (`REACT_APP_TURN_URL` / `_USERNAME` / `_CREDENTIAL`);
-  with STUN only, peers behind symmetric NAT cannot connect
-- Mesh topology targets small calls (up to ~5 participants)
-
-**Socket.IO Connection Problems**
-- Verify CORS configuration matches frontend URL
-- Check network connectivity between client and server
-- Ensure WebSocket support is enabled
-
-**Authentication Failures**
-- Verify JWT secret is consistent between requests
-- Check token expiration settings
-- Ensure proper token format in Authorization header
-
-### Performance Optimization
-
-**Database Performance**
-- Add indexes on frequently queried columns
-- Implement connection pooling
-- Consider read replicas for high traffic
-
-**WebRTC Optimization**
-- Implement TURN servers for NAT traversal
-- Consider SFU architecture for large groups
-- Optimize video quality based on bandwidth
-
-**Frontend Performance**
-- Implement lazy loading for components
-- Use React.memo for expensive components
-- Optimize bundle size with code splitting
-
-## Deployment
-
-### Production Deployment
-
-**Backend Deployment**
-```bash
-# Build the application
-npm run build
-
-# Start production server
-npm run start:prod
-
-# Or use PM2 for process management
-pm2 start dist/main.js --name minimeet-server
-```
-
-**Frontend Deployment**
-```bash
-# Build for production
-npm run build
-
-# Serve static files (using nginx, apache, or CDN)
-# Build output is in the 'build' directory
-```
-
-**Database Setup**
-```sql
--- Production database setup
-CREATE DATABASE minimeet_prod;
-CREATE USER 'minimeet'@'%' IDENTIFIED BY 'secure_password';
-GRANT ALL PRIVILEGES ON minimeet_prod.* TO 'minimeet'@'%';
-FLUSH PRIVILEGES;
-```
-
-### Docker Production
-
-```yaml
-# docker-compose.prod.yml
-version: '3.8'
-services:
-  app:
-    build: .
-    ports:
-      - "3001:3001"
-    environment:
-      - NODE_ENV=production
-      - DATABASE_HOST=db
-    depends_on:
-      - db
-  
-  db:
-    image: mysql:8.0
-    environment:
-      MYSQL_ROOT_PASSWORD: secure_password
-      MYSQL_DATABASE: minimeet_prod
-    volumes:
-      - mysql_data:/var/lib/mysql
-
-volumes:
-  mysql_data:
-```
-
-### Security Considerations
-
-**Production Security Checklist**
-- [ ] Use HTTPS for all communications
-- [ ] Implement rate limiting on API endpoints
-- [ ] Validate and sanitize all user inputs
-- [ ] Use secure JWT secrets (256-bit minimum)
-- [ ] Enable CORS only for trusted domains
-- [ ] Implement proper error handling (no sensitive data exposure)
-- [ ] Use environment variables for all secrets
-- [ ] Enable database SSL connections
-- [ ] Implement proper logging and monitoring
-- [ ] Regular security updates for dependencies
-
-## Monitoring and Analytics
-
-### Application Metrics
-
-The application includes basic analytics tracking:
-- User registration and authentication events
-- Room creation and participation metrics
-- Message volume and frequency
-- Video call duration and quality metrics
-
-### Health Checks
-
-```bash
-# Check server health
-curl http://localhost:3001/health
-
-# Check database connection
-curl http://localhost:3001/health/db
-
-# Check WebSocket connectivity
-curl http://localhost:3001/health/socket
-```
-
-### Logging
-
-Application logs include:
-- Authentication events
-- Room join/leave activities
-- Message sending/receiving
-- WebRTC connection establishment
-- Error tracking and debugging information
-
-## Roadmap
-
-### Planned Features
-
-**Short Term**
-- File sharing in chat rooms
-- Screen sharing capabilities
-- Message reactions and threading
-- User presence indicators
-- Mobile app development
-
-**Medium Term**
-- SFU implementation for larger groups
-- Recording and playback functionality
-- Advanced admin dashboard
-- Integration with external authentication providers
-- API rate limiting and quotas
-
-**Long Term**
-- Horizontal scaling with Redis
-- Advanced analytics dashboard
-- Plugin system for extensions
-- Enterprise features (SSO, compliance)
-- AI-powered features (transcription, translation)
+This repository currently has phase branches that stack on top of `master`:
+`phase-0-proto-foundations` through `phase-5-docs`. If reviewing the work as a
+series, target each phase branch at the previous phase branch so each PR stays
+small and reviewable.

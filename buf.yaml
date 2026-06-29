@@ -5,6 +5,9 @@ lint:
   use:
     - STANDARD
   except:
+    # Schemas are grouped by transport domain in one proto/ directory so
+    # ts-proto emits flat generated files used by the current imports.
+    - DIRECTORY_SAME_PACKAGE
     - PACKAGE_DIRECTORY_MATCH
 breaking:
   use:
