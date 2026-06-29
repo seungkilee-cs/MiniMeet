@@ -54,3 +54,8 @@ message UserTyping {
 message UserStoppedTyping {
   string user_id = 1;
 }
+
+// Server -> client: messageError
+message MessageError {
+  string error = 1;
+}

@@ -96,6 +96,20 @@ export interface CallAnswered {
   accepted: boolean;
 }
 
+/**
+ * Server -> client error channels.
+ * Covers both `webrtc-error` and `webrtc-validation-error` (same shape).
+ */
+export interface WebRTCError {
+  error: string;
+  event: string;
+}
+
+/** `webrtc-call-error` */
+export interface CallError {
+  error: string;
+}
+
 function createBaseWebRTCOffer(): WebRTCOffer {
   return { sdp: "", fromUserId: "", toUserId: "", roomId: "" };
 }
@@ -1608,6 +1622,140 @@ export const CallAnswered: MessageFns<CallAnswered> = {
     message.toUsername = object.toUsername ?? "";
     message.roomId = object.roomId ?? "";
     message.accepted = object.accepted ?? false;
+    return message;
+  },
+};
+
+function createBaseWebRTCError(): WebRTCError {
+  return { error: "", event: "" };
+}
+
+export const WebRTCError: MessageFns<WebRTCError> = {
+  encode(message: WebRTCError, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.error !== "") {
+      writer.uint32(10).string(message.error);
+    }
+    if (message.event !== "") {
+      writer.uint32(18).string(message.event);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): WebRTCError {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseWebRTCError();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.error = reader.string();
+          continue;
+        }
+        case 2: {
+          if (tag !== 18) {
+            break;
+          }
+
+          message.event = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): WebRTCError {
+    return {
+      error: isSet(object.error) ? globalThis.String(object.error) : "",
+      event: isSet(object.event) ? globalThis.String(object.event) : "",
+    };
+  },
+
+  toJSON(message: WebRTCError): unknown {
+    const obj: any = {};
+    if (message.error !== "") {
+      obj.error = message.error;
+    }
+    if (message.event !== "") {
+      obj.event = message.event;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<WebRTCError>, I>>(base?: I): WebRTCError {
+    return WebRTCError.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<WebRTCError>, I>>(object: I): WebRTCError {
+    const message = createBaseWebRTCError();
+    message.error = object.error ?? "";
+    message.event = object.event ?? "";
+    return message;
+  },
+};
+
+function createBaseCallError(): CallError {
+  return { error: "" };
+}
+
+export const CallError: MessageFns<CallError> = {
+  encode(message: CallError, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.error !== "") {
+      writer.uint32(10).string(message.error);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): CallError {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseCallError();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.error = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): CallError {
+    return { error: isSet(object.error) ? globalThis.String(object.error) : "" };
+  },
+
+  toJSON(message: CallError): unknown {
+    const obj: any = {};
+    if (message.error !== "") {
+      obj.error = message.error;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<CallError>, I>>(base?: I): CallError {
+    return CallError.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<CallError>, I>>(object: I): CallError {
+    const message = createBaseCallError();
+    message.error = object.error ?? "";
     return message;
   },
 };

@@ -4,6 +4,23 @@ import {
   Message,
   LoadMessageHistoryDto,
 } from "../types/message.types";
+import { encode, decode } from "./protoCodec";
+import {
+  JoinRoom,
+  LeaveRoom,
+  JoinRoomSuccess,
+  LeaveRoomSuccess,
+  JoinRoomError,
+  LeaveRoomError,
+  ParticipantsUpdate,
+} from "../generated/room";
+import {
+  ChatMessage,
+  LoadMessageHistory,
+  NewMessage,
+  MessageHistory,
+  MessageError,
+} from "../generated/chat";
 
 class SocketService {
   // Expose the active socket so other modules (e.g., WebRTC hook) can reuse the same connection.
@@ -29,39 +46,53 @@ class SocketService {
     return this.socket;
   }
 
-  // Chat/room APIs
+  // Chat/room APIs — all payloads are Protocol Buffer binary frames.
   joinRoom(roomId: string) {
-    this.socket?.emit("joinRoom", { roomId });
+    this.socket?.emit("joinRoom", encode(JoinRoom, { roomId }));
   }
 
   leaveRoom(roomId: string) {
-    this.socket?.emit("leaveRoom", { roomId });
+    this.socket?.emit("leaveRoom", encode(LeaveRoom, { roomId }));
   }
 
   sendMessage(dto: CreateMessageDto) {
-    this.socket?.emit("sendMessage", dto);
+    this.socket?.emit(
+      "sendMessage",
+      encode(ChatMessage, { content: dto.content, roomId: dto.roomId }),
+    );
   }
 
   loadMessageHistory(dto: LoadMessageHistoryDto) {
-    this.socket?.emit("loadMessageHistory", dto);
+    this.socket?.emit(
+      "loadMessageHistory",
+      encode(LoadMessageHistory, { roomId: dto.roomId, limit: dto.limit }),
+    );
   }
 
   onJoinSuccess(callback: (data: { roomId: string; message: string }) => void) {
-    this.socket?.on("joinRoomSuccess", callback);
+    this.socket?.on("joinRoomSuccess", (raw) =>
+      callback(decode(JoinRoomSuccess, raw)),
+    );
   }
 
   onLeaveSuccess(
     callback: (data: { roomId: string; message: string }) => void,
   ) {
-    this.socket?.on("leaveRoomSuccess", callback);
+    this.socket?.on("leaveRoomSuccess", (raw) =>
+      callback(decode(LeaveRoomSuccess, raw)),
+    );
   }
 
   onJoinError(callback: (data: { roomId: string; error: string }) => void) {
-    this.socket?.on("joinRoomError", callback);
+    this.socket?.on("joinRoomError", (raw) =>
+      callback(decode(JoinRoomError, raw)),
+    );
   }
 
   onLeaveError(callback: (data: { roomId: string; error: string }) => void) {
-    this.socket?.on("leaveRoomError", callback);
+    this.socket?.on("leaveRoomError", (raw) =>
+      callback(decode(LeaveRoomError, raw)),
+    );
   }
 
   onParticipantsUpdate(
@@ -70,21 +101,33 @@ class SocketService {
       participants: Array<{ id: string; username: string; email: string }>;
     }) => void,
   ) {
-    this.socket?.on("participantsUpdate", callback);
+    this.socket?.on("participantsUpdate", (raw) =>
+      callback(decode(ParticipantsUpdate, raw)),
+    );
   }
 
   onNewMessage(callback: (message: Message) => void) {
-    this.socket?.on("newMessage", callback);
+    this.socket?.on("newMessage", (raw) =>
+      callback(decode(NewMessage, raw) as unknown as Message),
+    );
   }
 
   onMessageHistory(
     callback: (data: { roomId: string; messages: Message[] }) => void,
   ) {
-    this.socket?.on("messageHistory", callback);
+    this.socket?.on("messageHistory", (raw) => {
+      const history = decode(MessageHistory, raw);
+      callback({
+        roomId: history.roomId,
+        messages: history.messages as unknown as Message[],
+      });
+    });
   }
 
   onMessageError(callback: (data: { error: string }) => void) {
-    this.socket?.on("messageError", callback);
+    this.socket?.on("messageError", (raw) =>
+      callback(decode(MessageError, raw)),
+    );
   }
 
   disconnect() {

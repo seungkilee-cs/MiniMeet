@@ -62,6 +62,11 @@ export interface UserStoppedTyping {
   userId: string;
 }
 
+/** Server -> client: messageError */
+export interface MessageError {
+  error: string;
+}
+
 function createBaseSender(): Sender {
   return { id: "", username: "", email: "" };
 }
@@ -810,6 +815,64 @@ export const UserStoppedTyping: MessageFns<UserStoppedTyping> = {
   fromPartial<I extends Exact<DeepPartial<UserStoppedTyping>, I>>(object: I): UserStoppedTyping {
     const message = createBaseUserStoppedTyping();
     message.userId = object.userId ?? "";
+    return message;
+  },
+};
+
+function createBaseMessageError(): MessageError {
+  return { error: "" };
+}
+
+export const MessageError: MessageFns<MessageError> = {
+  encode(message: MessageError, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
+    if (message.error !== "") {
+      writer.uint32(10).string(message.error);
+    }
+    return writer;
+  },
+
+  decode(input: BinaryReader | Uint8Array, length?: number): MessageError {
+    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
+    const end = length === undefined ? reader.len : reader.pos + length;
+    const message = createBaseMessageError();
+    while (reader.pos < end) {
+      const tag = reader.uint32();
+      switch (tag >>> 3) {
+        case 1: {
+          if (tag !== 10) {
+            break;
+          }
+
+          message.error = reader.string();
+          continue;
+        }
+      }
+      if ((tag & 7) === 4 || tag === 0) {
+        break;
+      }
+      reader.skip(tag & 7);
+    }
+    return message;
+  },
+
+  fromJSON(object: any): MessageError {
+    return { error: isSet(object.error) ? globalThis.String(object.error) : "" };
+  },
+
+  toJSON(message: MessageError): unknown {
+    const obj: any = {};
+    if (message.error !== "") {
+      obj.error = message.error;
+    }
+    return obj;
+  },
+
+  create<I extends Exact<DeepPartial<MessageError>, I>>(base?: I): MessageError {
+    return MessageError.fromPartial(base ?? ({} as any));
+  },
+  fromPartial<I extends Exact<DeepPartial<MessageError>, I>>(object: I): MessageError {
+    const message = createBaseMessageError();
+    message.error = object.error ?? "";
     return message;
   },
 };

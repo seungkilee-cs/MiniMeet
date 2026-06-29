@@ -92,3 +92,15 @@ message CallAnswered {
   string room_id = 4;
   bool accepted = 5;
 }
+
+// Server -> client error channels.
+// Covers both `webrtc-error` and `webrtc-validation-error` (same shape).
+message WebRTCError {
+  string error = 1;
+  string event = 2;
+}
+
+// `webrtc-call-error`
+message CallError {
+  string error = 1;
+}

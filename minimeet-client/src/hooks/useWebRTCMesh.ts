@@ -1,5 +1,21 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { socketService } from "../services/socket";
+import { encode, decode } from "../services/protoCodec";
+import {
+  WebRTCOffer,
+  WebRTCAnswer,
+  IceCandidate,
+  HangUp,
+  OfferReceived,
+  AnswerReceived,
+  IceCandidateReceived,
+  CallEnded,
+} from "../generated/signaling";
+import {
+  GetRoomParticipants,
+  RoomParticipants,
+  RoomParticipantsError,
+} from "../generated/room";
 
 interface UseWebRTCMeshProps {
   roomId: string;
@@ -68,17 +84,19 @@ export const useWebRTCMesh = ({
         reject(new Error("Timeout getting room participants"));
       }, 5000);
 
-      const handler = (data: { roomId: string; participants: ParticipantInfo[] }) => {
+      const handler = (raw: unknown) => {
         clearTimeout(timeout);
         socketService.socket?.off("room-participants", handler);
         socketService.socket?.off("room-participants-error", errorHandler);
+        const data = decode(RoomParticipants, raw);
         resolve(data.participants);
       };
 
-      const errorHandler = (data: { error: string }) => {
+      const errorHandler = (raw: unknown) => {
         clearTimeout(timeout);
         socketService.socket?.off("room-participants", handler);
         socketService.socket?.off("room-participants-error", errorHandler);
+        const data = decode(RoomParticipantsError, raw);
         reject(new Error(data.error));
       };
 
@@ -88,7 +106,10 @@ export const useWebRTCMesh = ({
       }
       socketService.socket.on("room-participants", handler);
       socketService.socket.on("room-participants-error", errorHandler);
-      socketService.socket.emit("get-room-participants", { roomId });
+      socketService.socket.emit(
+        "get-room-participants",
+        encode(GetRoomParticipants, { roomId }),
+      );
     });
   }, [roomId]);
 
@@ -100,9 +121,7 @@ export const useWebRTCMesh = ({
 
       // WebRTC Configuration
       const rtcConfig: RTCConfiguration = {
-        iceServers: [
-          { urls: "stun:stun.l.google.com:19302" },
-        ],
+        iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
       };
 
       onLog(`Creating peer connection for ${userId}`);
@@ -117,14 +136,17 @@ export const useWebRTCMesh = ({
       pc.onicecandidate = (event) => {
         if (event.candidate) {
           try {
-            socketService.socket?.emit("webrtc-ice-candidate", {
-              candidate: event.candidate.candidate,
-              sdpMid: event.candidate.sdpMid,
-              sdpMLineIndex: event.candidate.sdpMLineIndex,
-              fromUserId: localUserId,
-              toUserId: userId,
-              roomId,
-            });
+            socketService.socket?.emit(
+              "webrtc-ice-candidate",
+              encode(IceCandidate, {
+                candidate: event.candidate.candidate,
+                sdpMid: event.candidate.sdpMid ?? undefined,
+                sdpMLineIndex: event.candidate.sdpMLineIndex ?? undefined,
+                fromUserId: localUserId,
+                toUserId: userId,
+                roomId,
+              }),
+            );
             onLog(`Sent ICE candidate to ${userId}`);
           } catch (e: any) {
             onError(`Failed to send ICE candidate: ${e?.message || e}`);
@@ -134,18 +156,20 @@ export const useWebRTCMesh = ({
 
       // Handle remote stream
       pc.ontrack = (event) => {
-        onLog(`Remote track received from ${userId} (kind: ${event.track.kind})`);
-        
+        onLog(
+          `Remote track received from ${userId} (kind: ${event.track.kind})`,
+        );
+
         // Get or create remote stream for this user
         let remoteStream = remoteStreamsRef.current.get(userId);
-        
+
         if (!remoteStream) {
           // Create new stream if it doesn't exist
           remoteStream = new MediaStream();
           remoteStreamsRef.current.set(userId, remoteStream);
           onLog(`Created new remote stream for ${userId}`);
         }
-        
+
         // Add the track to the stream
         remoteStream.addTrack(event.track);
         onLog(`Added ${event.track.kind} track to stream for ${userId}`);
@@ -161,7 +185,10 @@ export const useWebRTCMesh = ({
       // Handle connection state changes
       pc.onconnectionstatechange = () => {
         onLog(`PC state for ${userId}: ${pc.connectionState}`);
-        if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
+        if (
+          pc.connectionState === "failed" ||
+          pc.connectionState === "disconnected"
+        ) {
           onLog(`Connection to ${userId} ${pc.connectionState}`);
         }
       };
@@ -169,7 +196,7 @@ export const useWebRTCMesh = ({
       peerConnectionsRef.current.set(userId, pc);
       return pc;
     },
-    [localUserId, roomId, onLog, onError]
+    [localUserId, roomId, onLog, onError],
   );
 
   const startMeshCall = useCallback(async () => {
@@ -200,13 +227,15 @@ export const useWebRTCMesh = ({
         });
         await pc.setLocalDescription(offer);
 
-        socketService.socket?.emit("webrtc-offer", {
-          type: "offer",
-          sdp: offer.sdp,
-          fromUserId: localUserId,
-          toUserId: participant.id,
-          roomId,
-        });
+        socketService.socket?.emit(
+          "webrtc-offer",
+          encode(WebRTCOffer, {
+            sdp: offer.sdp ?? "",
+            fromUserId: localUserId,
+            toUserId: participant.id,
+            roomId,
+          }),
+        );
 
         onLog(`Offer sent to ${participant.username}`);
       }
@@ -240,10 +269,10 @@ export const useWebRTCMesh = ({
 
         // Notify peer
         try {
-          socketService.socket?.emit("webrtc-hang-up", {
-            toUserId: userId,
-            roomId,
-          });
+          socketService.socket?.emit(
+            "webrtc-hang-up",
+            encode(HangUp, { toUserId: userId, roomId }),
+          );
         } catch {}
       });
 
@@ -296,12 +325,8 @@ export const useWebRTCMesh = ({
     if (!socketService.socket) return;
     const s = socketService.socket;
 
-    const onOffer = async (data: {
-      sdp: string;
-      fromUserId: string;
-      toUserId: string;
-      roomId: string;
-    }) => {
+    const onOffer = async (raw: unknown) => {
+      const data = decode(OfferReceived, raw);
       if (data.toUserId !== localUserId) return;
 
       try {
@@ -313,13 +338,15 @@ export const useWebRTCMesh = ({
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
 
-        socketService.socket?.emit("webrtc-answer", {
-          type: "answer",
-          sdp: answer.sdp,
-          fromUserId: localUserId,
-          toUserId: data.fromUserId,
-          roomId,
-        });
+        socketService.socket?.emit(
+          "webrtc-answer",
+          encode(WebRTCAnswer, {
+            sdp: answer.sdp ?? "",
+            fromUserId: localUserId,
+            toUserId: data.fromUserId,
+            roomId,
+          }),
+        );
 
         setState((prev) => ({
           ...prev,
@@ -331,12 +358,8 @@ export const useWebRTCMesh = ({
       }
     };
 
-    const onAnswer = async (data: {
-      sdp: string;
-      fromUserId: string;
-      toUserId: string;
-      roomId: string;
-    }) => {
+    const onAnswer = async (raw: unknown) => {
+      const data = decode(AnswerReceived, raw);
       if (data.toUserId !== localUserId) return;
 
       const pc = peerConnectionsRef.current.get(data.fromUserId);
@@ -351,14 +374,8 @@ export const useWebRTCMesh = ({
       }
     };
 
-    const onIce = async (data: {
-      candidate: string;
-      sdpMid: string | null;
-      sdpMLineIndex: number | null;
-      fromUserId: string;
-      toUserId: string;
-      roomId: string;
-    }) => {
+    const onIce = async (raw: unknown) => {
+      const data = decode(IceCandidateReceived, raw);
       if (data.toUserId !== localUserId) return;
 
       const pc = peerConnectionsRef.current.get(data.fromUserId);
@@ -367,9 +384,8 @@ export const useWebRTCMesh = ({
       try {
         await pc.addIceCandidate({
           candidate: data.candidate,
-          sdpMid: data.sdpMid || undefined,
-          sdpMLineIndex:
-            data.sdpMLineIndex === null ? undefined : data.sdpMLineIndex,
+          sdpMid: data.sdpMid ?? undefined,
+          sdpMLineIndex: data.sdpMLineIndex ?? undefined,
         });
         onLog(`ICE candidate added from ${data.fromUserId}`);
       } catch (e: any) {
@@ -377,11 +393,8 @@ export const useWebRTCMesh = ({
       }
     };
 
-    const onHangup = (data: {
-      fromUserId: string;
-      toUserId: string;
-      roomId: string;
-    }) => {
+    const onHangup = (raw: unknown) => {
+      const data = decode(CallEnded, raw);
       if (data.toUserId !== localUserId) return;
 
       onLog(`${data.fromUserId} ended the call`);
@@ -401,7 +414,8 @@ export const useWebRTCMesh = ({
         ...prev,
         remoteStreams: new Map(remoteStreamsRef.current),
         connectedUserIds: Array.from(remoteStreamsRef.current.keys()),
-        isCallActive: remoteStreamsRef.current.size > 0 || prev.localStream !== null,
+        isCallActive:
+          remoteStreamsRef.current.size > 0 || prev.localStream !== null,
       }));
     };
 
@@ -416,14 +430,7 @@ export const useWebRTCMesh = ({
       s.off("webrtc-ice-candidate-received", onIce);
       s.off("webrtc-call-ended", onHangup);
     };
-  }, [
-    localUserId,
-    roomId,
-    ensureLocalMedia,
-    createPeerForUser,
-    onLog,
-    onError,
-  ]);
+  }, [localUserId, roomId, ensureLocalMedia, createPeerForUser, onLog, onError]);
 
   // Cleanup on unmount
   useEffect(() => {
